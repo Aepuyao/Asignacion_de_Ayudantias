@@ -9,6 +9,22 @@ Por ahora el proyecto está en etapa de propuesta y busca resolver dos situacion
 - **Asignación de ayudantes a paralelos:** el profesor define los horarios y cuántos ayudantes necesita en cada uno, los ayudantes marcan su disponibilidad y el sistema los asigna automáticamente, cubriendo la mayor cantidad posible de horarios.
 - **Coordinación entre ayudante y alumnos:** una herramienta similar a [when2meet](https://www.when2meet.com/) para encontrar los horarios con mayor disponibilidad, con bloqueo de horarios del ayudante y planillas de bloques universitarios, como la de la USM.
 
+## Herramientas
+ 
+Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
+ 
+| Área | Herramienta | Uso |
+|---|---|---|
+| Framework | [Next.js 16](https://nextjs.org) (React) y TypeScript | Interfaz y servidor en un mismo proyecto |
+| Estilos y componentes | [Tailwind CSS](https://tailwindcss.com) y [shadcn/ui](https://ui.shadcn.com) | Diseño base personalizable |
+| Animaciones | [Motion](https://motion.dev) | Transiciones fluidas |
+| Datos y usuarios | [Supabase](https://supabase.com) | PostgreSQL, autenticación y tiempo real |
+| Calendario y mapa de calor | Componente propio con CSS Grid | Bloques horarios, selección y bloqueos |
+| Asignación de ayudantes | Algoritmo de flujo máximo en TypeScript | Cubrir la mayor cantidad de cupos según disponibilidad |
+| Pruebas | [Vitest](https://vitest.dev) y [Playwright](https://playwright.dev) | Pruebas del algoritmo y de los flujos completos |
+| Despliegue | [Vercel](https://vercel.com) | Publicación automática desde GitHub |
+| Gestión y diseño | GitHub Projects y [Figma](https://figma.com) | Tareas y bocetos |
+
 ## Autor
 
 Alonso Epuyao
