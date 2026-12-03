@@ -10,20 +10,43 @@ Por ahora el proyecto está en etapa de propuesta y busca resolver dos situacion
 - **Coordinación entre ayudante y alumnos:** una herramienta similar a [when2meet](https://www.when2meet.com/) para encontrar los horarios con mayor disponibilidad, con bloqueo de horarios del ayudante y planillas de bloques universitarios, como la de la USM.
 
 ## Herramientas
- 
+
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
- 
-| Área | Herramienta | Uso |
-|---|---|---|
-| Framework | [Next.js 16](https://nextjs.org) (React) y TypeScript | Interfaz y servidor en un mismo proyecto |
-| Estilos y componentes | [Tailwind CSS](https://tailwindcss.com) y [shadcn/ui](https://ui.shadcn.com) | Diseño base personalizable |
-| Animaciones | [Motion](https://motion.dev) | Transiciones fluidas |
-| Datos y usuarios | [Supabase](https://supabase.com) | PostgreSQL, autenticación y tiempo real |
-| Calendario y mapa de calor | Componente propio con CSS Grid | Bloques horarios, selección y bloqueos |
-| Asignación de ayudantes | Algoritmo de flujo máximo en TypeScript | Cubrir la mayor cantidad de cupos según disponibilidad |
-| Pruebas | [Vitest](https://vitest.dev) y [Playwright](https://playwright.dev) | Pruebas del algoritmo y de los flujos completos |
-| Despliegue | [Vercel](https://vercel.com) | Publicación automática desde GitHub |
-| Gestión y diseño | GitHub Projects y [Figma](https://figma.com) | Tareas y bocetos |
+
+| Área                       | Herramienta                                                                  | Uso                                                    |
+| -------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Framework                  | [Next.js 16](https://nextjs.org) (React) y TypeScript                        | Interfaz y servidor en un mismo proyecto               |
+| Estilos y componentes      | [Tailwind CSS](https://tailwindcss.com) y [shadcn/ui](https://ui.shadcn.com) | Diseño base personalizable                             |
+| Animaciones                | [Motion](https://motion.dev)                                                 | Transiciones fluidas                                   |
+| Datos y usuarios           | [Supabase](https://supabase.com)                                             | PostgreSQL, autenticación y tiempo real                |
+| Calendario y mapa de calor | Componente propio con CSS Grid                                               | Bloques horarios, selección y bloqueos                 |
+| Asignación de ayudantes    | Algoritmo de flujo máximo en TypeScript                                      | Cubrir la mayor cantidad de cupos según disponibilidad |
+| Pruebas                    | [Vitest](https://vitest.dev) y [Playwright](https://playwright.dev)          | Pruebas del algoritmo y de los flujos completos        |
+| Despliegue                 | [Vercel](https://vercel.com)                                                 | Publicación automática desde GitHub                    |
+| Gestión y diseño           | GitHub Projects y [Figma](https://figma.com)                                 | Tareas y bocetos                                       |
+
+## Cómo ejecutarlo
+
+Requisitos: [Node.js](https://nodejs.org) 20.9 o superior y npm.
+
+```bash
+npm install
+npm run dev
+```
+
+La aplicación queda en [http://localhost:3000](http://localhost:3000).
+
+| Comando                | Qué hace                                      |
+| ---------------------- | --------------------------------------------- |
+| `npm run dev`          | Servidor de desarrollo con recarga automática |
+| `npm run build`        | Compila la versión de producción              |
+| `npm run start`        | Sirve la versión compilada                    |
+| `npm run lint`         | Revisa el código con ESLint                   |
+| `npm run format`       | Formatea el código con Prettier               |
+| `npm run format:check` | Verifica el formato sin modificar archivos    |
+| `npm run typecheck`    | Genera los tipos de rutas y revisa TypeScript |
+
+Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
 ## Autor
 
