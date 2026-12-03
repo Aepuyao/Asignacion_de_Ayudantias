@@ -48,6 +48,11 @@ La aplicación queda en [http://localhost:3000](http://localhost:3000).
 
 Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
+## Integración continua y despliegue
+
+- Cada pull request y cada cambio en `main` ejecutan lint, formato, tipos y build con GitHub Actions ([ci.yml](.github/workflows/ci.yml)).
+- Vercel publica automáticamente la rama `main` y crea una vista previa para cada pull request.
+
 ## Autor
 
 Alonso Epuyao
