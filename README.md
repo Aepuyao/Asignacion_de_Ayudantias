@@ -45,6 +45,7 @@ La aplicación queda en [http://localhost:3000](http://localhost:3000).
 | `npm run format`       | Formatea el código con Prettier               |
 | `npm run format:check` | Verifica el formato sin modificar archivos    |
 | `npm run typecheck`    | Genera los tipos de rutas y revisa TypeScript |
+| `npm test`             | Ejecuta las pruebas con Vitest                |
 
 Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
@@ -73,7 +74,7 @@ Funciones disponibles para la aplicación:
 
 ## Integración continua y despliegue
 
-- Cada pull request y cada cambio en `main` ejecutan lint, formato, tipos y build con GitHub Actions ([ci.yml](.github/workflows/ci.yml)).
+- Cada pull request y cada cambio en `main` ejecutan lint, formato, tipos, pruebas y build con GitHub Actions ([ci.yml](.github/workflows/ci.yml)).
 - Vercel publica automáticamente la rama `main` y crea una vista previa para cada pull request.
 
 ## Autor
