@@ -48,6 +48,29 @@ La aplicación queda en [http://localhost:3000](http://localhost:3000).
 
 Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
+## Base de datos
+
+El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_horario` y `resultado`.
+
+Para aplicarlo al proyecto de Supabase:
+
+```bash
+npx supabase login
+npx supabase link --project-ref <id-del-proyecto>
+npx supabase db push --remote
+```
+
+El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashboard/project/<id>`).
+
+[supabase/seed.sql](supabase/seed.sql) tiene datos de ejemplo **solo para desarrollo local** (`npx supabase start` y `npx supabase db reset`, que requieren Docker). Crea tres cuentas con la contraseña `ayudantias123` y una asignación con el código `DEMO2026`. No lo ejecutes en producción.
+
+Funciones disponibles para la aplicación:
+
+| Función                                 | Qué hace                                              |
+| --------------------------------------- | ----------------------------------------------------- |
+| `unirse_asignacion(codigo)`             | Une al usuario a una asignación con su código         |
+| `copiar_planilla(id_planilla, nombre?)` | Copia una planilla y sus bloques como planilla propia |
+
 ## Integración continua y despliegue
 
 - Cada pull request y cada cambio en `main` ejecutan lint, formato, tipos y build con GitHub Actions ([ci.yml](.github/workflows/ci.yml)).
