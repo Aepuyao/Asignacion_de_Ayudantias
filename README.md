@@ -53,6 +53,8 @@ Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
 El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_horario` y `resultado`.
 
+La planilla predefinida **USM** (id `00000000-0000-4000-8000-000000000001`) trae los bloques de lunes a viernes, de 1-2 a 15-16, sin el bloque 7-8 los martes y jueves.
+
 Para aplicarlo al proyecto de Supabase:
 
 ```bash
