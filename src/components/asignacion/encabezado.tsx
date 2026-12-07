@@ -102,9 +102,9 @@ export function EncabezadoAsignacion({
       {pestana && (
         <nav
           aria-label="Secciones de la asignación"
-          className="mb-8 overflow-x-auto border-b"
+          className="mb-8 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)]"
         >
-          <ul className="-mb-px flex gap-1 whitespace-nowrap">
+          <ul className="flex gap-1 whitespace-nowrap">
             {(encargado ? PESTANAS_ENCARGADO : PESTANAS_PARTICIPANTE).map(
               (p) => (
                 <li key={p.id}>
