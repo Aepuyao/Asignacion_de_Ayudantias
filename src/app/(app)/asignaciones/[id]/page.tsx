@@ -7,9 +7,12 @@ import {
 } from "@/components/asignacion/encabezado";
 import { EditorDisponibilidad } from "@/components/asignacion/editor-disponibilidad";
 import { EditorHorarios } from "@/components/asignacion/editor-horarios";
+import { PanelGenerar } from "@/components/asignacion/panel-generar";
 import { Aviso } from "@/components/aviso";
 import { listarBloques, obtenerAsignacion } from "@/lib/asignaciones/datos";
 import { obtenerMiDisponibilidad } from "@/lib/disponibilidad/datos";
+import { fechaHora } from "@/lib/fechas";
+import { obtenerEstadoGeneracion } from "@/lib/generacion/datos";
 import { listarHorarios } from "@/lib/horarios/datos";
 
 export const metadata: Metadata = { title: "Asignación · Ayudantías" };
@@ -69,10 +72,12 @@ async function Contenido({
     );
   }
 
-  const [bloques, { horarios, postulantesPorBloque }] = await Promise.all([
-    listarBloques(asignacion.idPlanilla),
-    listarHorarios(asignacion.id),
-  ]);
+  const [bloques, { horarios, postulantesPorBloque }, generacion] =
+    await Promise.all([
+      listarBloques(asignacion.idPlanilla),
+      listarHorarios(asignacion.id),
+      obtenerEstadoGeneracion(asignacion.id),
+    ]);
 
   return (
     <>
@@ -87,6 +92,14 @@ async function Contenido({
             </span>
           </>
         }
+      />
+      <PanelGenerar
+        idAsignacion={asignacion.id}
+        estado={generacion}
+        generadaEn={
+          generacion.generadaEn ? fechaHora(generacion.generadaEn) : null
+        }
+        hayHorarios={horarios.length > 0}
       />
       <EditorHorarios
         idAsignacion={asignacion.id}

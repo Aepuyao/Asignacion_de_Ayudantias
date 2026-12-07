@@ -15,6 +15,7 @@ import {
   type DetalleAsignacion,
   type Participante,
 } from "@/lib/asignaciones/datos";
+import { fechaHora } from "@/lib/fechas";
 import { origen } from "@/lib/origen";
 import { SelectorMaximo } from "./selector-maximo";
 
@@ -157,14 +158,6 @@ async function Participantes({
   );
 }
 
-const FECHA = new Intl.DateTimeFormat("es-CL", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Santiago",
-});
-
 function EstadoRespuesta({ participante: p }: { participante: Participante }) {
   if (!p.disponibilidadEn)
     return (
@@ -177,7 +170,7 @@ function EstadoRespuesta({ participante: p }: { participante: Participante }) {
       <span className="text-foreground font-medium">
         {p.bloquesMarcados === 1 ? "1 bloque" : `${p.bloquesMarcados} bloques`}
       </span>{" "}
-      · {FECHA.format(new Date(p.disponibilidadEn))}
+      · {fechaHora(p.disponibilidadEn)}
     </span>
   );
 }

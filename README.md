@@ -49,6 +49,12 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - Los bloques sin horarios aparecen atenuados y no se pueden marcar. Si el encargado agrega un horario a un bloque ya marcado, quienes lo marcaron quedan disponibles también para el horario nuevo.
 - En _Postulantes_, el encargado ve cuántos participantes respondieron, cuántos bloques marcó cada uno y cuándo, y define el máximo de ayudantías de cada participante (de 1 a 6).
 
+### Generar la asignación (T13)
+
+- En la pestaña _Horarios_, el encargado genera la asignación con un clic: se ejecuta el algoritmo de flujo máximo de costo mínimo con los horarios, la disponibilidad y el máximo de ayudantías de cada participante, y el resultado se guarda.
+- Solo el encargado puede generarla. Volver a generar pide confirmación, recalcula los cupos automáticos y mantiene los ajustes manuales, que el algoritmo recibe como asignaciones fijas.
+- El panel muestra los cupos cubiertos, cuándo se generó y avisa si algún participante cambió su disponibilidad después.
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
@@ -112,11 +118,12 @@ El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashbo
 
 Funciones disponibles para la aplicación:
 
-| Función                                          | Qué hace                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| `unirse_asignacion(codigo)`                      | Une al usuario a una asignación con su código                       |
-| `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia               |
-| `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario |
+| Función                                          | Qué hace                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `unirse_asignacion(codigo)`                      | Une al usuario a una asignación con su código                          |
+| `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia                  |
+| `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario    |
+| `guardar_asignacion(id_asignacion, resultados)`  | Reemplaza los resultados automáticos y registra la fecha de generación |
 
 ## Integración continua y despliegue
 

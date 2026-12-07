@@ -458,3 +458,79 @@ describe("asignar", () => {
     expect(ms).toBeLessThan(5000);
   });
 });
+
+describe("asignar con asignaciones fijas", () => {
+  const horarios = [
+    horario("lun-a", 1, "08:15", "09:25"),
+    horario("lun-b", 1, "08:15", "09:25"),
+    horario("mar", 2, "08:15", "09:25", 2),
+  ];
+
+  it("no toca las fijas y solo devuelve las nuevas", () => {
+    const r = asignar(
+      horarios,
+      [
+        seleccion("ana", ["lun-a", "mar"]),
+        seleccion("beto", ["lun-a", "lun-b", "mar"]),
+      ],
+      [{ idSeleccion: "ana", idHorario: "lun-a" }],
+    );
+    // Ana ya tiene su único cupo (máximo 1): no recibe más.
+    expect(r.asignaciones.some((a) => a.idSeleccion === "ana")).toBe(false);
+    // lun-a ya está lleno: Beto no va ahí.
+    expect(r.asignaciones.some((a) => a.idHorario === "lun-a")).toBe(false);
+    expect(r.asignaciones).toHaveLength(1);
+  });
+
+  it("la cobertura incluye las fijas", () => {
+    const r = asignar(
+      horarios,
+      [seleccion("ana", ["mar"], 2), seleccion("beto", ["lun-b"])],
+      [{ idSeleccion: "ana", idHorario: "lun-a" }],
+    );
+    expect(r.cuposTotales).toBe(4);
+    expect(r.cuposCubiertos).toBe(3); // lun-a (fija), lun-b y un cupo de mar
+    expect(r.sinCubrir).toEqual([{ idHorario: "mar", faltan: 1 }]);
+  });
+
+  it("no asigna a la persona un horario que choca con su fija", () => {
+    const r = asignar(
+      horarios,
+      [seleccion("ana", ["lun-a", "lun-b"], 2)],
+      [{ idSeleccion: "ana", idHorario: "lun-a" }],
+    );
+    expect(r.asignaciones).toEqual([]);
+  });
+
+  it("descuenta las fijas del máximo de la persona", () => {
+    const r = asignar(
+      horarios,
+      [seleccion("ana", ["lun-a", "mar"], 2)],
+      [{ idSeleccion: "ana", idHorario: "lun-a" }],
+    );
+    expect(r.asignaciones).toEqual([{ idSeleccion: "ana", idHorario: "mar" }]);
+  });
+
+  it("una fija fuera de la disponibilidad se respeta igual", () => {
+    // El encargado puede asignar a mano aunque la persona no marcó el bloque.
+    const r = asignar(
+      horarios,
+      [seleccion("ana", [])],
+      [{ idSeleccion: "ana", idHorario: "mar" }],
+    );
+    expect(r.cuposCubiertos).toBe(1);
+  });
+
+  it("rechaza fijas con ids desconocidos", () => {
+    expect(() =>
+      asignar(
+        horarios,
+        [seleccion("ana", [])],
+        [{ idSeleccion: "ana", idHorario: "x" }],
+      ),
+    ).toThrow();
+    expect(() =>
+      asignar(horarios, [], [{ idSeleccion: "x", idHorario: "mar" }]),
+    ).toThrow();
+  });
+});
