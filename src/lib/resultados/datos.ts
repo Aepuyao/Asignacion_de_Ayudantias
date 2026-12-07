@@ -12,6 +12,7 @@ export interface AsignadoHorario {
 
 export interface HorarioResultado {
   id: string;
+  idBloque: string;
   dia: number;
   horaInicio: string;
   horaTermino: string;
@@ -29,12 +30,16 @@ export interface CargaAyudante {
   email: string;
   asignados: number;
   maximo: number;
+  /** Horarios que marcó como disponibles. */
+  disponibles: string[];
 }
 
 export interface Resultados {
   horarios: HorarioResultado[];
   /** Carga de cada participante (solo completa para el encargado). */
   carga: CargaAyudante[];
+  /** Quitas manuales ("idSeleccion|idHorario"); solo las ve el encargado. */
+  exclusiones: string[];
 }
 
 interface FilaHorario {
@@ -42,6 +47,7 @@ interface FilaHorario {
   etiqueta: string | null;
   cant_ayudantes: number;
   bloque: {
+    id_bloque: string;
     dia: number;
     hora_inicio: string;
     hora_termino: string;
@@ -54,6 +60,7 @@ interface FilaSeleccion {
   id_usuario: string;
   cant_ayudantias: number;
   usuario: { nombre: string; email: string } | null;
+  seleccion_horario: { id_horario: string }[];
 }
 
 /**
@@ -64,11 +71,11 @@ export async function listarResultados(
   idAsignacion: string,
 ): Promise<Resultados> {
   const supabase = await crearClienteServidor();
-  const [horarios, resultados, selecciones] = await Promise.all([
+  const [horarios, resultados, selecciones, exclusiones] = await Promise.all([
     supabase
       .from("horario")
       .select(
-        "id_horario, etiqueta, cant_ayudantes, bloque(dia, hora_inicio, hora_termino, etiqueta)",
+        "id_horario, etiqueta, cant_ayudantes, bloque(id_bloque, dia, hora_inicio, hora_termino, etiqueta)",
       )
       .eq("id_asignacion", idAsignacion)
       .overrideTypes<FilaHorario[], { merge: false }>(),
@@ -79,12 +86,21 @@ export async function listarResultados(
     supabase
       .from("seleccion")
       .select(
-        "id_seleccion, id_usuario, cant_ayudantias, usuario(nombre, email)",
+        "id_seleccion, id_usuario, cant_ayudantias, usuario(nombre, email), seleccion_horario(id_horario)",
       )
       .eq("id_asignacion", idAsignacion)
       .overrideTypes<FilaSeleccion[], { merge: false }>(),
+    supabase
+      .from("exclusion")
+      .select("id_seleccion, id_horario")
+      .eq("id_asignacion", idAsignacion),
   ]);
-  if (horarios.error || resultados.error || selecciones.error)
+  if (
+    horarios.error ||
+    resultados.error ||
+    selecciones.error ||
+    exclusiones.error
+  )
     throw new Error("No se pudieron cargar los resultados");
 
   const persona = new Map(selecciones.data.map((s) => [s.id_seleccion, s]));
@@ -109,6 +125,7 @@ export async function listarResultados(
     horarios: horarios.data
       .map((h) => ({
         id: h.id_horario,
+        idBloque: h.bloque.id_bloque,
         dia: h.bloque.dia,
         horaInicio: h.bloque.hora_inicio,
         horaTermino: h.bloque.hora_termino,
@@ -134,8 +151,12 @@ export async function listarResultados(
         email: s.usuario?.email ?? "",
         asignados: cuenta.get(s.id_seleccion) ?? 0,
         maximo: s.cant_ayudantias,
+        disponibles: s.seleccion_horario.map((sh) => sh.id_horario),
       }))
       .sort((a, b) => nombre(a).localeCompare(nombre(b), "es")),
+    exclusiones: exclusiones.data.map(
+      (e) => `${e.id_seleccion}|${e.id_horario}`,
+    ),
   };
 }
 

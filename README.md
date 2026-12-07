@@ -61,6 +61,12 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - **Participante:** la pestaña _Tus ayudantías_ lista los horarios que le tocaron (solo ve los suyos) y ofrece escribirle al encargado si no puede en alguno.
 - _Mis asignaciones_ indica en cada tarjeta si la asignación ya se generó.
 
+### Ajustes manuales (T15)
+
+- En _Resultados_, cada horario tiene un botón **Ajustar** que abre un diálogo para quitar a quienes quedaron o agregar a otros participantes. Lo agregado queda marcado como manual y se mantiene al regenerar.
+- Quien se quita no vuelve a ese horario al regenerar, salvo que el encargado lo agregue de nuevo.
+- Al agregar se advierten los conflictos: tope con otro horario, horario no marcado como disponible, máximo de ayudantías alcanzado, persona quitada antes o cupos ya completos. Son solo avisos; lo único que se impide es poner a alguien en dos horarios del mismo bloque.
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
@@ -106,7 +112,7 @@ Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
 ## Base de datos
 
-El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_horario` y `resultado`.
+El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_horario`, `resultado` y `exclusion` (quitas manuales).
 
 La planilla predefinida **USM** (id `00000000-0000-4000-8000-000000000001`) trae los bloques de lunes a viernes, de 1-2 a 15-16, sin el bloque 7-8 los martes y jueves.
 
@@ -130,6 +136,8 @@ Funciones disponibles para la aplicación:
 | `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia                  |
 | `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario    |
 | `guardar_asignacion(id_asignacion, resultados)`  | Reemplaza los resultados automáticos y registra la fecha de generación |
+| `agregar_ayudante(id_horario, id_seleccion)`     | Agrega a una persona a un horario como ajuste manual                   |
+| `quitar_ayudante(id_horario, id_seleccion)`      | Quita a una persona de un horario y evita que vuelva al regenerar      |
 
 ## Integración continua y despliegue
 

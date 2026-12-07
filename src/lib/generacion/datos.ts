@@ -17,7 +17,7 @@ export async function cargarEntrada(
   idAsignacion: string,
 ): Promise<EntradaAlgoritmo> {
   const supabase = await crearClienteServidor();
-  const [horarios, selecciones, manuales] = await Promise.all([
+  const [horarios, selecciones, manuales, exclusiones] = await Promise.all([
     supabase
       .from("horario")
       .select(
@@ -49,9 +49,22 @@ export async function cargarEntrada(
       .select("id_seleccion, id_horario")
       .eq("id_asignacion", idAsignacion)
       .eq("origen", "manual"),
+    supabase
+      .from("exclusion")
+      .select("id_seleccion, id_horario")
+      .eq("id_asignacion", idAsignacion),
   ]);
-  if (horarios.error || selecciones.error || manuales.error)
+  if (
+    horarios.error ||
+    selecciones.error ||
+    manuales.error ||
+    exclusiones.error
+  )
     throw new Error("No se pudieron cargar los datos de la asignación");
+
+  const excluidos = new Set(
+    exclusiones.data.map((e) => `${e.id_seleccion}|${e.id_horario}`),
+  );
 
   return {
     horarios: horarios.data.map((h) => ({
@@ -64,7 +77,10 @@ export async function cargarEntrada(
     selecciones: selecciones.data.map((s) => ({
       id: s.id_seleccion,
       cantAyudantias: s.cant_ayudantias,
-      horarios: s.seleccion_horario.map((sh) => sh.id_horario),
+      // Las quitas manuales se respetan: esa persona no vuelve a ese horario.
+      horarios: s.seleccion_horario
+        .map((sh) => sh.id_horario)
+        .filter((h) => !excluidos.has(`${s.id_seleccion}|${h}`)),
     })),
     fijas: manuales.data.map((m) => ({
       idSeleccion: m.id_seleccion as string,

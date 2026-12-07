@@ -8,6 +8,10 @@ import {
   CargandoAsignacion,
   EncabezadoAsignacion,
 } from "@/components/asignacion/encabezado";
+import {
+  AjustarHorario,
+  type OpcionAjuste,
+} from "@/components/asignacion/ajustar-horario";
 import { PanelGenerar } from "@/components/asignacion/panel-generar";
 import { Aviso } from "@/components/aviso";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,12 +19,19 @@ import {
   obtenerAsignacion,
   type DetalleAsignacion,
 } from "@/lib/asignaciones/datos";
+import {
+  bloquea,
+  conflictosAlAgregar,
+  type Conflicto,
+  type HorarioAjuste,
+} from "@/lib/ajustes/conflictos";
 import { fechaHora } from "@/lib/fechas";
 import { obtenerEstadoGeneracion } from "@/lib/generacion/datos";
 import { NOMBRE_DIA, rangoHoras } from "@/lib/grilla";
 import {
   listarMisAyudantias,
   listarResultados,
+  type CargaAyudante,
   type HorarioResultado,
 } from "@/lib/resultados/datos";
 
@@ -80,7 +91,7 @@ async function ResultadosEncargado({
 }: {
   asignacion: DetalleAsignacion;
 }) {
-  const [{ horarios, carga }, estado] = await Promise.all([
+  const [{ horarios, carga, exclusiones }, estado] = await Promise.all([
     listarResultados(asignacion.id),
     obtenerEstadoGeneracion(asignacion.id),
   ]);
@@ -122,7 +133,11 @@ async function ResultadosEncargado({
             ) : (
               <Aviso tipo="exito">Todos los cupos quedaron cubiertos.</Aviso>
             )}
-            <TablaResultados horarios={horarios} />
+            <TablaResultados
+              horarios={horarios}
+              carga={carga}
+              exclusiones={exclusiones}
+            />
           </section>
           <Carga carga={carga} />
         </div>
@@ -161,8 +176,100 @@ function ListaAsignados({ h }: { h: HorarioResultado }) {
   );
 }
 
-function TablaResultados({ horarios }: { horarios: HorarioResultado[] }) {
+const resumenHorario = (h: HorarioResultado) =>
+  `${NOMBRE_DIA[h.dia]} ${rangoHoras(h.horaInicio, h.horaTermino)}${h.etiqueta ? ` (${h.etiqueta})` : ""}`;
+
+function textoConflicto(
+  c: Conflicto,
+  porId: Map<string, HorarioResultado>,
+): string {
+  const otro = (id: string) => {
+    const h = porId.get(id);
+    return h ? resumenHorario(h) : "otro horario";
+  };
+  switch (c.tipo) {
+    case "mismo-bloque":
+      return `Ya está en ${otro(c.idHorario)}, del mismo bloque.`;
+    case "choque":
+      return `Se topa con ${otro(c.idHorario)}.`;
+    case "no-disponible":
+      return "No marcó este horario como disponible.";
+    case "maximo":
+      return `Ya tiene ${c.asignados} de ${c.maximo} ayudantías como máximo.`;
+    case "excluido":
+      return "La quitaste antes de este horario.";
+  }
+}
+
+/** Arma, en el servidor, lo que necesita el diálogo de cada horario. */
+function ajustesPorHorario(
+  horarios: HorarioResultado[],
+  carga: CargaAyudante[],
+  exclusiones: string[],
+) {
+  const porId = new Map(horarios.map((h) => [h.id, h]));
+  const excluidos = new Set(exclusiones);
+  const todos: HorarioAjuste[] = horarios.map((h) => ({
+    ...h,
+    asignados: h.asignados.map((a) => a.idSeleccion),
+  }));
+
+  return new Map(
+    todos.map((ha, i) => {
+      const h = horarios[i];
+      const opciones: OpcionAjuste[] = carga
+        .filter((c) => !ha.asignados.includes(c.idSeleccion))
+        .map((c) => {
+          const conflictos = conflictosAlAgregar(ha, c, todos, excluidos);
+          return {
+            idSeleccion: c.idSeleccion,
+            nombre: nombreDe(c),
+            carga: `${c.asignados} de ${c.maximo}`,
+            avisos: conflictos.map((x) => textoConflicto(x, porId)),
+            bloqueada: bloquea(conflictos),
+          };
+        })
+        // Primero quienes no tienen advertencias; los bloqueados al final.
+        .sort(
+          (a, b) =>
+            Number(a.bloqueada) - Number(b.bloqueada) ||
+            a.avisos.length - b.avisos.length,
+        );
+      return [
+        h.id,
+        <AjustarHorario
+          key={h.id}
+          idHorario={h.id}
+          titulo={`${NOMBRE_DIA[h.dia]}, ${rangoHoras(h.horaInicio, h.horaTermino)}`}
+          detalle={
+            [h.bloque && `Bloque ${h.bloque}`, h.etiqueta]
+              .filter(Boolean)
+              .join(" · ") || "Sin etiqueta"
+          }
+          cupos={h.cupos}
+          asignados={h.asignados.map((a) => ({
+            idSeleccion: a.idSeleccion,
+            nombre: nombreDe(a),
+            origen: a.origen,
+          }))}
+          opciones={opciones}
+        />,
+      ];
+    }),
+  );
+}
+
+function TablaResultados({
+  horarios,
+  carga,
+  exclusiones,
+}: {
+  horarios: HorarioResultado[];
+  carga: CargaAyudante[];
+  exclusiones: string[];
+}) {
   const destacada = (h: HorarioResultado) => h.asignados.length < h.cupos;
+  const ajustar = ajustesPorHorario(horarios, carga, exclusiones);
   return (
     <>
       {/* Escritorio: tabla. */}
@@ -181,6 +288,9 @@ function TablaResultados({ horarios }: { horarios: HorarioResultado[] }) {
               </th>
               <th scope="col" className="px-4 py-3 font-semibold">
                 Estado
+              </th>
+              <th scope="col" className="px-4 py-3">
+                <span className="sr-only">Ajustes</span>
               </th>
             </tr>
           </thead>
@@ -202,6 +312,7 @@ function TablaResultados({ horarios }: { horarios: HorarioResultado[] }) {
                 <td className="px-4 py-3">
                   <EstadoCupos h={h} />
                 </td>
+                <td className="px-4 py-3 text-right">{ajustar.get(h.id)}</td>
               </tr>
             ))}
           </tbody>
@@ -224,7 +335,10 @@ function TablaResultados({ horarios }: { horarios: HorarioResultado[] }) {
               </div>
               <EstadoCupos h={h} />
             </div>
-            <ListaAsignados h={h} />
+            <div className="flex items-end justify-between gap-3">
+              <ListaAsignados h={h} />
+              {ajustar.get(h.id)}
+            </div>
           </li>
         ))}
       </ul>
