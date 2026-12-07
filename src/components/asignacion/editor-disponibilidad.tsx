@@ -5,13 +5,16 @@ import { useCallback, useRef, useState } from "react";
 import { Aviso } from "@/components/aviso";
 import { GrillaHoraria, LeyendaGrilla } from "@/components/grilla-horaria";
 import type { Bloque } from "@/lib/asignaciones/datos";
+import type { ResumenBloque } from "@/lib/disponibilidad/datos";
 import { marcarBloques } from "@/lib/disponibilidad/acciones";
 
 interface Props {
   idAsignacion: string;
   bloques: Bloque[];
   marcados: string[];
-  horariosPorBloque: Record<string, number>;
+  resumenPorBloque: Record<string, ResumenBloque>;
+  /** Bloques en que quedó elegido (solo después de generar). */
+  elegidos: string[];
 }
 
 type Guardado = "listo" | "guardando" | "error";
@@ -25,7 +28,8 @@ export function EditorDisponibilidad({
   idAsignacion,
   bloques,
   marcados: iniciales,
-  horariosPorBloque,
+  resumenPorBloque,
+  elegidos,
 }: Props) {
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(
     () => new Set(iniciales),
@@ -76,7 +80,7 @@ export function EditorDisponibilidad({
     [aplicar, idAsignacion],
   );
 
-  const conHorarios = bloques.filter((b) => horariosPorBloque[b.id]);
+  const conHorarios = bloques.filter((b) => resumenPorBloque[b.id]);
   if (conHorarios.length === 0)
     return (
       <div className="bg-card text-muted-foreground rounded-xl border p-6">
@@ -92,6 +96,9 @@ export function EditorDisponibilidad({
         items={[
           { muestra: "disponible", texto: "Disponible para marcar" },
           { muestra: "marcado", texto: "Marcado" },
+          ...(elegidos.length > 0
+            ? [{ muestra: "elegido" as const, texto: "Elegido" }]
+            : []),
           { muestra: "atenuado", texto: "Sin horarios" },
           { muestra: "libre", texto: "Bloque libre" },
         ]}
@@ -131,10 +138,13 @@ export function EditorDisponibilidad({
           seleccionados={marcados}
           onSeleccionar={seleccionar}
           estado={(b) => {
-            const h = horariosPorBloque[b.id] ?? 0;
-            return h === 0
-              ? { deshabilitada: true, texto: "Sin horarios" }
-              : { texto: h === 1 ? "1 horario" : `${h} horarios` };
+            const r = resumenPorBloque[b.id];
+            if (!r) return { deshabilitada: true, texto: "Sin horarios" };
+            if (elegidos.includes(b.id))
+              return { texto: "Elegido", resaltada: true };
+            return {
+              texto: `${r.cupos} ${r.cupos === 1 ? "cupo" : "cupos"} · ${r.postulantes} ${r.postulantes === 1 ? "postulante" : "postulantes"}`,
+            };
           }}
         />
       </div>

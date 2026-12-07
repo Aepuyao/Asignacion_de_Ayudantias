@@ -18,6 +18,7 @@ Los roles dependen de cada asignación: quien la crea es su **encargado** y quie
 - Registro con nombre, correo y contraseña (mínimo 8 caracteres), ingreso y cierre de sesión con Supabase Auth. Si el proyecto de Supabase exige confirmar el correo, el enlace del correo vuelve a `/auth/confirmar`.
 - Sin sesión, las páginas privadas redirigen a `/ingreso` y, después de ingresar, se vuelve a la página pedida. Con sesión, inicio, ingreso y registro llevan a _Mis asignaciones_ ([src/proxy.ts](src/proxy.ts)).
 - Cada usuario ve solo lo que le corresponde: las consultas usan su sesión y las políticas RLS de la base de datos filtran por rol.
+- Si la cuenta se borra mientras la sesión sigue abierta, la sesión se cierra (`/auth/salir`) y se vuelve a ingreso con un aviso, en vez de mostrar un error 404.
 - Selector de tema claro u oscuro; por defecto sigue la preferencia del sistema.
 
 ### Asignaciones e invitaciones (T07)
@@ -26,6 +27,7 @@ Los roles dependen de cada asignación: quien la crea es su **encargado** y quie
 - El encargado crea una asignación (nombre y planilla de bloques), la edita y la elimina. La planilla no se puede cambiar si la asignación ya tiene horarios.
 - Para invitar, el encargado comparte el código de 8 caracteres o el enlace `/unirse/CODIGO`. Quien abre el enlace sin sesión pasa por ingreso o registro y vuelve a la invitación.
 - El encargado puede quitar participantes y el participante puede salir de la asignación, con un diálogo de confirmación.
+- Quien ya no tiene acceso a una asignación (por ejemplo, porque lo quitaron) vuelve a _Mis asignaciones_ al abrir cualquiera de sus páginas, en vez de ver un error 404. Un participante que abre una página del encargado vuelve a la vista de la asignación.
 
 ### Grilla horaria (T08)
 
@@ -46,6 +48,7 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 ### Disponibilidad (T11)
 
 - El participante marca en la grilla los bloques en que puede hacer ayudantía; marcar un bloque lo deja disponible para todos sus horarios. Cada cambio se guarda al instante y, si falla, se deshace con un aviso.
+- Cada bloque muestra sus cupos y cuántos participantes lo marcaron (por ejemplo, "2 cupos · 3 postulantes"). Después de generar, los bloques en que el participante quedó dicen "Elegido" y se destacan con un contorno.
 - Los bloques sin horarios aparecen atenuados y no se pueden marcar. Si el encargado agrega un horario a un bloque ya marcado, quienes lo marcaron quedan disponibles también para el horario nuevo.
 - En _Postulantes_, el encargado ve cuántos participantes respondieron, cuántos bloques marcó cada uno y cuándo, y define el máximo de ayudantías de cada participante (de 1 a 6).
 
@@ -130,14 +133,15 @@ El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashbo
 
 Funciones disponibles para la aplicación:
 
-| Función                                          | Qué hace                                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `unirse_asignacion(codigo)`                      | Une al usuario a una asignación con su código                          |
-| `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia                  |
-| `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario    |
-| `guardar_asignacion(id_asignacion, resultados)`  | Reemplaza los resultados automáticos y registra la fecha de generación |
-| `agregar_ayudante(id_horario, id_seleccion)`     | Agrega a una persona a un horario como ajuste manual                   |
-| `quitar_ayudante(id_horario, id_seleccion)`      | Quita a una persona de un horario y evita que vuelva al regenerar      |
+| Función                                          | Qué hace                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `unirse_asignacion(codigo)`                      | Une al usuario a una asignación con su código                            |
+| `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia                    |
+| `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario      |
+| `guardar_asignacion(id_asignacion, resultados)`  | Reemplaza los resultados automáticos y registra la fecha de generación   |
+| `agregar_ayudante(id_horario, id_seleccion)`     | Agrega a una persona a un horario como ajuste manual                     |
+| `quitar_ayudante(id_horario, id_seleccion)`      | Quita a una persona de un horario y evita que vuelva al regenerar        |
+| `resumen_bloques(id_asignacion)`                 | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron |
 
 ## Integración continua y despliegue
 

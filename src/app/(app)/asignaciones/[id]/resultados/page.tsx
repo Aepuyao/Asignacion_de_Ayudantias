@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Mail } from "lucide-react";
 import { cn } from "cn";
@@ -34,6 +34,7 @@ import {
   type CargaAyudante,
   type HorarioResultado,
 } from "@/lib/resultados/datos";
+import { INICIO } from "@/lib/rutas";
 
 export const metadata: Metadata = { title: "Resultados · Ayudantías" };
 
@@ -54,7 +55,7 @@ async function Contenido({
 }) {
   const { id } = await params;
   const asignacion = await obtenerAsignacion(id);
-  if (!asignacion) notFound();
+  if (!asignacion) redirect(INICIO);
   return asignacion.rol === "encargado" ? (
     <ResultadosEncargado asignacion={asignacion} />
   ) : (

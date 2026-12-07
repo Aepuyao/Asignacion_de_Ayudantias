@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { configSupabase } from "./config";
 
@@ -11,6 +12,10 @@ export async function crearClienteServidor() {
   // cookies() primero: así el prerender se detiene aquí y no exige las
   // variables de entorno al compilar.
   const almacen = await cookies();
+  // Supabase revisa el vencimiento de la sesión con Date.now(). io() deja
+  // todo lo que sigue para el momento de la petición, también en el
+  // prerender con cookies que Next hace para validar la navegación.
+  await io();
   const { url, clave } = configSupabase();
 
   return createServerClient(url, clave, {

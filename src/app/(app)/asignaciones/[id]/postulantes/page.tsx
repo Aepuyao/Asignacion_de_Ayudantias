@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { UserMinus } from "lucide-react";
 import {
@@ -18,6 +18,7 @@ import {
 import { fechaHora } from "@/lib/fechas";
 import { origen } from "@/lib/origen";
 import { SelectorMaximo } from "./selector-maximo";
+import { INICIO } from "@/lib/rutas";
 
 export const metadata: Metadata = { title: "Postulantes · Ayudantías" };
 
@@ -38,7 +39,8 @@ async function Contenido({
 }) {
   const { id } = await params;
   const asignacion = await obtenerAsignacion(id);
-  if (!asignacion || asignacion.rol !== "encargado") notFound();
+  if (!asignacion) redirect(INICIO);
+  if (asignacion.rol !== "encargado") redirect(`/asignaciones/${id}`);
 
   return (
     <>
