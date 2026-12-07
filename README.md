@@ -55,6 +55,12 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - Solo el encargado puede generarla. Volver a generar pide confirmación, recalcula los cupos automáticos y mantiene los ajustes manuales, que el algoritmo recibe como asignaciones fijas.
 - El panel muestra los cupos cubiertos, cuándo se generó y avisa si algún participante cambió su disponibilidad después.
 
+### Resultados (T14)
+
+- **Encargado:** la pestaña _Resultados_ muestra, por horario, quiénes quedaron, los cupos asignados y su estado. Los horarios sin cubrir se destacan en ámbar con cuántos cupos faltan, y al costado está la carga de cada ayudante respecto de su máximo. En celular se ve una tarjeta por horario.
+- **Participante:** la pestaña _Tus ayudantías_ lista los horarios que le tocaron (solo ve los suyos) y ofrece escribirle al encargado si no puede en alguno.
+- _Mis asignaciones_ indica en cada tarjeta si la asignación ya se generó.
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
@@ -46,6 +47,7 @@ async function Contenido({
       <>
         <EncabezadoAsignacion
           asignacion={asignacion}
+          pestana="disponibilidad"
           descripcion={
             <>
               Marca los bloques en que puedes hacer ayudantía; cada cambio se
@@ -59,7 +61,13 @@ async function Contenido({
           <Aviso tipo="aviso" className="mb-6">
             <strong>El encargado ya generó la asignación.</strong> Puedes seguir
             cambiando tus bloques: el encargado verá que cambiaste tu
-            disponibilidad y decidirá si vuelve a generarla.
+            disponibilidad y decidirá si vuelve a generarla.{" "}
+            <Link
+              href={`/asignaciones/${asignacion.id}/resultados`}
+              className="text-primary font-semibold underline-offset-4 hover:underline"
+            >
+              Ver tus ayudantías
+            </Link>
           </Aviso>
         )}
         <EditorDisponibilidad
@@ -100,6 +108,7 @@ async function Contenido({
           generacion.generadaEn ? fechaHora(generacion.generadaEn) : null
         }
         hayHorarios={horarios.length > 0}
+        irAResultados
       />
       <EditorHorarios
         idAsignacion={asignacion.id}
