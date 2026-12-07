@@ -51,13 +51,102 @@ export interface ResultadoAsignacion {
   sinCubrir: { idHorario: string; faltan: number }[];
 }
 
+/**
+ * Asigna ayudantes a horarios.
+ *
+ * `fijas` son asignaciones que ya existen y se mantienen (los ajustes
+ * manuales del encargado): ocupan su cupo, cuentan para el máximo de la
+ * persona y le impiden recibir horarios que choquen con ellas. El resultado
+ * trae en `asignaciones` solo las nuevas; la cobertura (`cuposCubiertos` y
+ * `sinCubrir`) considera también las fijas.
+ */
 export function asignar(
   horarios: readonly HorarioEntrada[],
   selecciones: readonly SeleccionEntrada[],
+  fijas: readonly Asignacion[] = [],
 ): ResultadoAsignacion {
   validarIds(horarios, "horario");
   validarIds(selecciones, "selección");
+  if (fijas.length === 0) return asignarLibres(horarios, selecciones);
 
+  const horarioPorId = new Map(horarios.map((h) => [h.id, h]));
+  const seleccionPorId = new Map(selecciones.map((s) => [s.id, s]));
+  const fijasPorHorario = new Map<string, number>();
+  const fijasPorSeleccion = new Map<string, HorarioEntrada[]>();
+  for (const f of fijas) {
+    const h = horarioPorId.get(f.idHorario);
+    if (!h)
+      throw new Error(
+        `Asignación fija con horario desconocido: "${f.idHorario}"`,
+      );
+    if (!seleccionPorId.has(f.idSeleccion))
+      throw new Error(
+        `Asignación fija con selección desconocida: "${f.idSeleccion}"`,
+      );
+    fijasPorHorario.set(h.id, (fijasPorHorario.get(h.id) ?? 0) + 1);
+    fijasPorSeleccion.set(f.idSeleccion, [
+      ...(fijasPorSeleccion.get(f.idSeleccion) ?? []),
+      h,
+    ]);
+  }
+
+  // Lo que queda libre después de las fijas.
+  const horariosLibres = horarios.map((h) => ({
+    ...h,
+    cantAyudantes: Math.max(
+      0,
+      Math.floor(h.cantAyudantes) - (fijasPorHorario.get(h.id) ?? 0),
+    ),
+  }));
+  const seleccionesLibres = selecciones.map((s) => {
+    const propias = fijasPorSeleccion.get(s.id) ?? [];
+    return {
+      ...s,
+      cantAyudantias: Math.max(
+        0,
+        Math.floor(s.cantAyudantias) - propias.length,
+      ),
+      horarios: s.horarios.filter((id) => {
+        const h = horarioPorId.get(id);
+        return !h || !propias.some((p) => p.id === id || chocan(p, h));
+      }),
+    };
+  });
+
+  const libres = asignarLibres(horariosLibres, seleccionesLibres);
+
+  // Cobertura total: fijas más nuevas, sin pasar del cupo de cada horario.
+  const asignadosPorHorario = new Map(fijasPorHorario);
+  for (const a of libres.asignaciones)
+    asignadosPorHorario.set(
+      a.idHorario,
+      (asignadosPorHorario.get(a.idHorario) ?? 0) + 1,
+    );
+  let cuposCubiertos = 0;
+  let cuposTotales = 0;
+  const sinCubrir: ResultadoAsignacion["sinCubrir"] = [];
+  for (const h of horarios) {
+    const cupos = Math.max(0, Math.floor(h.cantAyudantes));
+    const cubiertos = Math.min(cupos, asignadosPorHorario.get(h.id) ?? 0);
+    cuposTotales += cupos;
+    cuposCubiertos += cubiertos;
+    if (cubiertos < cupos)
+      sinCubrir.push({ idHorario: h.id, faltan: cupos - cubiertos });
+  }
+
+  return {
+    asignaciones: libres.asignaciones,
+    cuposCubiertos,
+    cuposTotales,
+    sinCubrir,
+  };
+}
+
+/** Asignación sin fijas (la red de flujo descrita arriba). */
+function asignarLibres(
+  horarios: readonly HorarioEntrada[],
+  selecciones: readonly SeleccionEntrada[],
+): ResultadoAsignacion {
   const grupoDe = agruparChoques(horarios);
   const indiceHorario = new Map(horarios.map((h, i) => [h.id, i]));
 
