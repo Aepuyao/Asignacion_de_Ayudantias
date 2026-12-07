@@ -4,10 +4,44 @@ Proyecto para facilitar la asignación y coordinación de horarios de ayudantía
 
 ## ¿De qué trata?
 
-Por ahora el proyecto está en etapa de propuesta y busca resolver dos situaciones:
+El proyecto busca resolver dos situaciones:
 
 - **Asignación de ayudantes a paralelos:** el profesor define los horarios y cuántos ayudantes necesita en cada uno, los ayudantes marcan su disponibilidad y el sistema los asigna automáticamente, cubriendo la mayor cantidad posible de horarios.
 - **Coordinación entre ayudante y alumnos:** una herramienta similar a [when2meet](https://www.when2meet.com/) para encontrar los horarios con mayor disponibilidad, con bloqueo de horarios del ayudante y planillas de bloques universitarios, como la de la USM.
+
+## Funcionalidades implementadas
+
+Los roles dependen de cada asignación: quien la crea es su **encargado** y quien se une con el código es **participante**. Una misma cuenta puede ser encargado de una asignación y participante de otra.
+
+### Inicio de sesión y roles (T06)
+
+- Registro con nombre, correo y contraseña (mínimo 8 caracteres), ingreso y cierre de sesión con Supabase Auth. Si el proyecto de Supabase exige confirmar el correo, el enlace del correo vuelve a `/auth/confirmar`.
+- Sin sesión, las páginas privadas redirigen a `/ingreso` y, después de ingresar, se vuelve a la página pedida. Con sesión, inicio, ingreso y registro llevan a _Mis asignaciones_ ([src/proxy.ts](src/proxy.ts)).
+- Cada usuario ve solo lo que le corresponde: las consultas usan su sesión y las políticas RLS de la base de datos filtran por rol.
+- Selector de tema claro u oscuro; por defecto sigue la preferencia del sistema.
+
+### Asignaciones e invitaciones (T07)
+
+- _Mis asignaciones_ lista las asignaciones del usuario con la etiqueta de su rol.
+- El encargado crea una asignación (nombre y planilla de bloques), la edita y la elimina. La planilla no se puede cambiar si la asignación ya tiene horarios.
+- Para invitar, el encargado comparte el código de 8 caracteres o el enlace `/unirse/CODIGO`. Quien abre el enlace sin sesión pasa por ingreso o registro y vuelve a la invitación.
+- El encargado puede quitar participantes y el participante puede salir de la asignación, con un diálogo de confirmación.
+
+### Grilla horaria (T08)
+
+Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/components/grilla-horaria.tsx)) que dibuja los bloques de una planilla, con los bloques libres (como el 7-8 de martes y jueves en la USM).
+
+- **Modo selección:** clic para marcar o desmarcar; con mouse, arrastrar marca un rectángulo completo.
+- **Modo activación:** cada bloque es un botón (lo usa la pestaña Horarios).
+- Estados de bloque: normal, marcado, atenuado o deshabilitado, suficiente (verde) y aviso (ámbar), con leyenda.
+- En celular muestra un día a la vez; con teclado, las flechas mueven el foco.
+- En desarrollo, `/demo/grilla` muestra el componente con la planilla USM.
+
+### Horarios y cupos (T09)
+
+- La asignación del encargado tiene las pestañas **Horarios** y **Postulantes** (participantes e invitación).
+- En _Horarios_, al hacer clic en un bloque se abre su panel para agregar, editar y eliminar horarios, cada uno con una etiqueta opcional (por ejemplo, "Paralelo 1") y de 1 a 20 ayudantes. Los cambios se guardan al instante.
+- Cada bloque muestra sus horarios y cupos, en verde si quienes marcaron el bloque alcanzan para todos sus cupos y en ámbar si faltan.
 
 ## Herramientas
 

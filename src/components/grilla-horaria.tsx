@@ -25,6 +25,8 @@ export interface EstadoCelda {
   texto?: string;
   /** No se puede marcar ni activar (por ejemplo, un bloque sin horarios). */
   deshabilitada?: boolean;
+  /** Destacada con un contorno, por ejemplo el bloque que se está editando. */
+  resaltada?: boolean;
 }
 
 interface GrillaHorariaProps<B extends BloqueGrilla> {
@@ -388,7 +390,7 @@ function Celda<B extends BloqueGrilla>({
       </div>
     );
 
-  const { tono = "normal", texto, deshabilitada } = estado;
+  const { tono = "normal", texto, deshabilitada, resaltada } = estado;
   const seleccion = modo === "seleccion";
   const etiqueta = [
     `${NOMBRE_DIA[dia]}, ${rangoHoras(bloque.horaInicio, bloque.horaTermino)}`,
@@ -412,6 +414,7 @@ function Celda<B extends BloqueGrilla>({
             : seleccion
               ? "bg-card border-primary/70 border-2"
               : "bg-card border",
+    resaltada && "ring-foreground ring-offset-card ring-2 ring-offset-2",
   );
 
   if (!modo)
@@ -451,7 +454,13 @@ function Celda<B extends BloqueGrilla>({
 }
 
 export type MuestraLeyenda =
-  "disponible" | "marcado" | "atenuado" | "exito" | "aviso" | "libre";
+  | "normal"
+  | "disponible"
+  | "marcado"
+  | "atenuado"
+  | "exito"
+  | "aviso"
+  | "libre";
 
 /** Leyenda de los estados que usa una pantalla. */
 export function LeyendaGrilla({
@@ -460,6 +469,7 @@ export function LeyendaGrilla({
   items: { muestra: MuestraLeyenda; texto: string }[];
 }) {
   const muestra: Record<MuestraLeyenda, string> = {
+    normal: "bg-card border",
     disponible: "bg-card border-primary border-2",
     marcado: "bg-primary",
     atenuado: "bg-muted",
