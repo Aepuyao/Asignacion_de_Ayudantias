@@ -14,6 +14,7 @@ export function FormularioIngreso() {
   const [estado, accion, enviando] = useActionState(iniciarSesion, {});
   const errorConfirmacion =
     parametros.get("error") === "confirmacion" && !estado.mensaje;
+  const cuentaCerrada = parametros.get("error") === "cuenta" && !estado.mensaje;
 
   return (
     <form action={accion} noValidate className="flex flex-col gap-5">
@@ -22,6 +23,12 @@ export function FormularioIngreso() {
         <Aviso>
           El enlace de confirmación no es válido o ya venció. Intenta ingresar o
           regístrate de nuevo.
+        </Aviso>
+      )}
+      {cuentaCerrada && (
+        <Aviso tipo="aviso">
+          Tu sesión se cerró porque la cuenta ya no existe. Ingresa con otra
+          cuenta o regístrate de nuevo.
         </Aviso>
       )}
       {estado.mensaje && <Aviso>{estado.mensaje}</Aviso>}

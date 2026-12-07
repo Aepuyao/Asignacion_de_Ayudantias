@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
   CargandoAsignacion,
@@ -15,6 +15,7 @@ import { obtenerMiDisponibilidad } from "@/lib/disponibilidad/datos";
 import { fechaHora } from "@/lib/fechas";
 import { obtenerEstadoGeneracion } from "@/lib/generacion/datos";
 import { listarHorarios } from "@/lib/horarios/datos";
+import { INICIO } from "@/lib/rutas";
 
 export const metadata: Metadata = { title: "Asignación · Ayudantías" };
 
@@ -35,7 +36,7 @@ async function Contenido({
 }) {
   const { id } = await params;
   const asignacion = await obtenerAsignacion(id);
-  if (!asignacion) notFound();
+  if (!asignacion) redirect(INICIO);
 
   if (asignacion.rol === "participante") {
     const [bloques, disponibilidad] = await Promise.all([
@@ -74,7 +75,8 @@ async function Contenido({
           idAsignacion={asignacion.id}
           bloques={bloques}
           marcados={disponibilidad.marcados}
-          horariosPorBloque={disponibilidad.horariosPorBloque}
+          resumenPorBloque={disponibilidad.resumenPorBloque}
+          elegidos={disponibilidad.elegidos}
         />
       </>
     );

@@ -457,6 +457,7 @@ export type MuestraLeyenda =
   | "normal"
   | "disponible"
   | "marcado"
+  | "elegido"
   | "atenuado"
   | "exito"
   | "aviso"
@@ -472,6 +473,8 @@ export function LeyendaGrilla({
     normal: "bg-card border",
     disponible: "bg-card border-primary border-2",
     marcado: "bg-primary",
+    elegido:
+      "bg-primary ring-foreground ring-offset-background ring-2 ring-offset-1",
     atenuado: "bg-muted",
     exito: "bg-primary/15 border-primary/50 border",
     aviso: "bg-warning/20 border-warning/70 border",

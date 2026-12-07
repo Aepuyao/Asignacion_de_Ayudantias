@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Trash2 } from "lucide-react";
 import { Confirmar } from "@/components/confirmar";
@@ -10,6 +10,7 @@ import {
   eliminarAsignacion,
 } from "@/lib/asignaciones/acciones";
 import { listarPlanillas, obtenerAsignacion } from "@/lib/asignaciones/datos";
+import { INICIO } from "@/lib/rutas";
 
 export const metadata: Metadata = { title: "Editar asignación · Ayudantías" };
 
@@ -33,7 +34,8 @@ async function Contenido({
     obtenerAsignacion(id),
     listarPlanillas(),
   ]);
-  if (!asignacion || asignacion.rol !== "encargado") notFound();
+  if (!asignacion) redirect(INICIO);
+  if (asignacion.rol !== "encargado") redirect(`/asignaciones/${id}`);
 
   // La planilla actual puede no estar entre las elegibles (por ejemplo, si
   // era de otro usuario); se agrega para poder mostrarla.
