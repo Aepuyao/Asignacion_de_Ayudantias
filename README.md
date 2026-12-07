@@ -31,8 +31,11 @@ Requisitos: [Node.js](https://nodejs.org) 20.9 o superior y npm.
 
 ```bash
 npm install
+cp .env.example .env.local   # y completa los valores de Supabase
 npm run dev
 ```
+
+`.env.local` necesita `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Están en el panel de Supabase, en _Project Settings › API Keys_ (o en `npx supabase status` si usas Supabase local).
 
 La aplicación queda en [http://localhost:3000](http://localhost:3000).
 
@@ -77,7 +80,8 @@ Funciones disponibles para la aplicación:
 ## Integración continua y despliegue
 
 - Cada pull request y cada cambio en `main` ejecutan lint, formato, tipos, pruebas y build con GitHub Actions ([ci.yml](.github/workflows/ci.yml)).
-- Vercel publica automáticamente la rama `main` y crea una vista previa para cada pull request.
+- Vercel publica automáticamente la rama `main` y crea una vista previa para cada pull request. Las mismas dos variables de `.env.example` deben estar en _Settings › Environment Variables_ del proyecto de Vercel.
+- En Supabase, _Authentication › URL Configuration_ debe tener la URL de Vercel como _Site URL_ y `https://<dominio>/auth/confirmar` en _Redirect URLs_, para que funcione el enlace de confirmación de correo.
 
 ## Autor
 
