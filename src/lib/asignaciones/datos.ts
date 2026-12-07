@@ -34,6 +34,10 @@ export interface DetalleAsignacion extends ResumenAsignacion {
 export interface Participante extends Persona {
   idSeleccion: string;
   cantAyudantias: number;
+  /** Cuándo cambió su disponibilidad por última vez; null si no responde. */
+  disponibilidadEn: string | null;
+  /** Bloques distintos que marcó. */
+  bloquesMarcados: number;
 }
 
 export interface Planilla {
@@ -119,13 +123,17 @@ export async function listarParticipantes(
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("seleccion")
-    .select("id_seleccion, cant_ayudantias, usuario(nombre, email)")
+    .select(
+      "id_seleccion, cant_ayudantias, disponibilidad_en, usuario(nombre, email), seleccion_horario(horario(id_bloque))",
+    )
     .eq("id_asignacion", idAsignacion)
     .overrideTypes<
       {
         id_seleccion: string;
         cant_ayudantias: number;
+        disponibilidad_en: string | null;
         usuario: Persona | null;
+        seleccion_horario: { horario: { id_bloque: string } | null }[];
       }[],
       { merge: false }
     >();
@@ -134,6 +142,10 @@ export async function listarParticipantes(
     .map((s) => ({
       idSeleccion: s.id_seleccion,
       cantAyudantias: s.cant_ayudantias,
+      disponibilidadEn: s.disponibilidad_en,
+      bloquesMarcados: new Set(
+        s.seleccion_horario.map((sh) => sh.horario?.id_bloque).filter(Boolean),
+      ).size,
       nombre: s.usuario?.nombre ?? "",
       email: s.usuario?.email ?? "",
     }))
