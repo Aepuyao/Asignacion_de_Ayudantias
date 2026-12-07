@@ -22,6 +22,8 @@ export interface ResumenAsignacion {
   encargado: Persona;
   /** Solo se conoce si el usuario es el encargado. */
   participantes: number | null;
+  /** Fecha de la última generación, o null si no se ha generado. */
+  generadaEn: string | null;
 }
 
 export interface DetalleAsignacion extends ResumenAsignacion {
@@ -52,6 +54,7 @@ interface FilaAsignacion {
   codigo: string;
   id_usuario: string;
   id_planilla: string;
+  generada_en: string | null;
   usuario: Persona | null;
   planilla: { nombre: string } | null;
   seleccion: { count: number }[];
@@ -59,7 +62,7 @@ interface FilaAsignacion {
 }
 
 const COLUMNAS =
-  "id_asignacion, nombre, codigo, id_usuario, id_planilla, usuario!asignacion_id_usuario_fkey(nombre, email), planilla(nombre), seleccion(count), horario(count)";
+  "id_asignacion, nombre, codigo, id_usuario, id_planilla, generada_en, usuario!asignacion_id_usuario_fkey(nombre, email), planilla(nombre), seleccion(count), horario(count)";
 
 function aResumen(fila: FilaAsignacion, idUsuario: string): DetalleAsignacion {
   const rol: Rol = fila.id_usuario === idUsuario ? "encargado" : "participante";
@@ -70,6 +73,7 @@ function aResumen(fila: FilaAsignacion, idUsuario: string): DetalleAsignacion {
     rol,
     encargado: fila.usuario ?? { nombre: "", email: "" },
     participantes: rol === "encargado" ? (fila.seleccion[0]?.count ?? 0) : null,
+    generadaEn: fila.generada_en,
     idPlanilla: fila.id_planilla,
     planilla: fila.planilla?.nombre ?? "",
     tieneHorarios: (fila.horario[0]?.count ?? 0) > 0,

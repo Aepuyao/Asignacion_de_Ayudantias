@@ -69,6 +69,17 @@ async function ListaAsignaciones() {
           >
             <EtiquetaRol rol={a.rol} />
             <h2 className="text-lg leading-snug font-bold">{a.nombre}</h2>
+            <p className="text-muted-foreground text-sm">
+              {a.generadaEn ? (
+                <span className="text-primary font-semibold">
+                  {a.rol === "encargado"
+                    ? "Asignación generada"
+                    : "Ya tienes resultado"}
+                </span>
+              ) : (
+                "Sin generar"
+              )}
+            </p>
             <p className="text-muted-foreground mt-auto text-sm">
               {a.rol === "encargado" ? (
                 <span className="flex items-center gap-1.5">

@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Aviso } from "@/components/aviso";
@@ -26,6 +27,8 @@ interface Props {
   /** Fecha de la última generación ya formateada. */
   generadaEn: string | null;
   hayHorarios: boolean;
+  /** Después de generar, ir a la pestaña Resultados. */
+  irAResultados?: boolean;
 }
 
 const plural = (n: number, uno: string, varios: string) =>
@@ -40,12 +43,16 @@ export function PanelGenerar({
   estado,
   generadaEn,
   hayHorarios,
+  irAResultados = false,
 }: Props) {
+  const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [resultado, accion] = useActionState(
     async (anterior: EstadoGenerar, formulario: FormData) => {
       const r = await generarAsignacion(anterior, formulario);
       setConfirmando(false);
+      if (r.ok && irAResultados)
+        router.push(`/asignaciones/${idAsignacion}/resultados`);
       return r;
     },
     {},
