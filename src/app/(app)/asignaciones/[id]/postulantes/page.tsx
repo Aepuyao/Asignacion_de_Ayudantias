@@ -13,8 +13,10 @@ import {
   listarParticipantes,
   obtenerAsignacion,
   type DetalleAsignacion,
+  type Participante,
 } from "@/lib/asignaciones/datos";
 import { origen } from "@/lib/origen";
+import { SelectorMaximo } from "./selector-maximo";
 
 export const metadata: Metadata = { title: "Postulantes · Ayudantías" };
 
@@ -84,16 +86,25 @@ async function Participantes({
   asignacion: DetalleAsignacion;
 }) {
   const participantes = await listarParticipantes(asignacion.id);
+  const respondieron = participantes.filter((p) => p.disponibilidadEn).length;
   return (
     <section>
-      <h2 className="mb-4 text-lg font-bold">
+      <h2 className="text-lg font-bold">
         Participantes{" "}
         <span className="text-muted-foreground font-normal tabular-nums">
           ({participantes.length})
         </span>
       </h2>
+      {participantes.length > 0 && (
+        <p className="text-muted-foreground mt-1 mb-4">
+          <span className="text-foreground font-semibold tabular-nums">
+            {respondieron} de {participantes.length}
+          </span>{" "}
+          marcaron su disponibilidad.
+        </p>
+      )}
       {participantes.length === 0 ? (
-        <div className="bg-card text-muted-foreground rounded-xl border border-dashed p-8 text-center">
+        <div className="bg-card text-muted-foreground mt-4 rounded-xl border border-dashed p-8 text-center">
           Aún no se ha unido nadie. Comparte el enlace o el código con tus
           ayudantes.
         </div>
@@ -104,12 +115,18 @@ async function Participantes({
               key={p.idSeleccion}
               className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4"
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-56">
                 <p className="truncate font-medium">{p.nombre || p.email}</p>
                 <p className="text-muted-foreground truncate text-sm">
                   {p.email}
                 </p>
               </div>
+              <EstadoRespuesta participante={p} />
+              <SelectorMaximo
+                idSeleccion={p.idSeleccion}
+                valor={p.cantAyudantias}
+                nombre={p.nombre || p.email}
+              />
               <Confirmar
                 disparador={
                   <>
@@ -137,5 +154,30 @@ async function Participantes({
         </ul>
       )}
     </section>
+  );
+}
+
+const FECHA = new Intl.DateTimeFormat("es-CL", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Santiago",
+});
+
+function EstadoRespuesta({ participante: p }: { participante: Participante }) {
+  if (!p.disponibilidadEn)
+    return (
+      <span className="border-warning/70 bg-warning/20 rounded-md border px-2 py-0.5 text-sm font-medium">
+        Sin responder
+      </span>
+    );
+  return (
+    <span className="text-muted-foreground text-sm">
+      <span className="text-foreground font-medium">
+        {p.bloquesMarcados === 1 ? "1 bloque" : `${p.bloquesMarcados} bloques`}
+      </span>{" "}
+      · {FECHA.format(new Date(p.disponibilidadEn))}
+    </span>
   );
 }

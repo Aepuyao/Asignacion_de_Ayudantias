@@ -43,6 +43,12 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - En _Horarios_, al hacer clic en un bloque se abre su panel para agregar, editar y eliminar horarios, cada uno con una etiqueta opcional (por ejemplo, "Paralelo 1") y de 1 a 20 ayudantes. Los cambios se guardan al instante.
 - Cada bloque muestra sus horarios y cupos, en verde si quienes marcaron el bloque alcanzan para todos sus cupos y en ámbar si faltan.
 
+### Disponibilidad (T11)
+
+- El participante marca en la grilla los bloques en que puede hacer ayudantía; marcar un bloque lo deja disponible para todos sus horarios. Cada cambio se guarda al instante y, si falla, se deshace con un aviso.
+- Los bloques sin horarios aparecen atenuados y no se pueden marcar. Si el encargado agrega un horario a un bloque ya marcado, quienes lo marcaron quedan disponibles también para el horario nuevo.
+- En _Postulantes_, el encargado ve cuántos participantes respondieron, cuántos bloques marcó cada uno y cuándo, y define el máximo de ayudantías de cada participante (de 1 a 6).
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
@@ -106,10 +112,11 @@ El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashbo
 
 Funciones disponibles para la aplicación:
 
-| Función                                 | Qué hace                                              |
-| --------------------------------------- | ----------------------------------------------------- |
-| `unirse_asignacion(codigo)`             | Une al usuario a una asignación con su código         |
-| `copiar_planilla(id_planilla, nombre?)` | Copia una planilla y sus bloques como planilla propia |
+| Función                                          | Qué hace                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------- |
+| `unirse_asignacion(codigo)`                      | Une al usuario a una asignación con su código                       |
+| `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia               |
+| `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario |
 
 ## Integración continua y despliegue
 

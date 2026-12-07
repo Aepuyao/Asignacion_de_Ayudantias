@@ -5,8 +5,11 @@ import {
   CargandoAsignacion,
   EncabezadoAsignacion,
 } from "@/components/asignacion/encabezado";
+import { EditorDisponibilidad } from "@/components/asignacion/editor-disponibilidad";
 import { EditorHorarios } from "@/components/asignacion/editor-horarios";
+import { Aviso } from "@/components/aviso";
 import { listarBloques, obtenerAsignacion } from "@/lib/asignaciones/datos";
+import { obtenerMiDisponibilidad } from "@/lib/disponibilidad/datos";
 import { listarHorarios } from "@/lib/horarios/datos";
 
 export const metadata: Metadata = { title: "Asignación · Ayudantías" };
@@ -30,16 +33,41 @@ async function Contenido({
   const asignacion = await obtenerAsignacion(id);
   if (!asignacion) notFound();
 
-  if (asignacion.rol === "participante")
+  if (asignacion.rol === "participante") {
+    const [bloques, disponibilidad] = await Promise.all([
+      listarBloques(asignacion.idPlanilla),
+      obtenerMiDisponibilidad(asignacion.id),
+    ]);
+    const max = disponibilidad.cantAyudantias;
     return (
       <>
-        <EncabezadoAsignacion asignacion={asignacion} />
-        <div className="bg-card text-muted-foreground rounded-xl border p-6">
-          Cuando el encargado defina los horarios podrás marcar aquí tu
-          disponibilidad.
-        </div>
+        <EncabezadoAsignacion
+          asignacion={asignacion}
+          descripcion={
+            <>
+              Marca los bloques en que puedes hacer ayudantía; cada cambio se
+              guarda al instante. Puedes recibir hasta{" "}
+              {max === 1 ? "1 ayudantía" : `${max} ayudantías`}. Encargado:{" "}
+              {asignacion.encargado.nombre || asignacion.encargado.email}.
+            </>
+          }
+        />
+        {disponibilidad.generada && (
+          <Aviso tipo="aviso" className="mb-6">
+            <strong>El encargado ya generó la asignación.</strong> Puedes seguir
+            cambiando tus bloques: el encargado verá que cambiaste tu
+            disponibilidad y decidirá si vuelve a generarla.
+          </Aviso>
+        )}
+        <EditorDisponibilidad
+          idAsignacion={asignacion.id}
+          bloques={bloques}
+          marcados={disponibilidad.marcados}
+          horariosPorBloque={disponibilidad.horariosPorBloque}
+        />
       </>
     );
+  }
 
   const [bloques, { horarios, postulantesPorBloque }] = await Promise.all([
     listarBloques(asignacion.idPlanilla),
