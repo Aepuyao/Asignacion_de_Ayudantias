@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { obtenerUsuario } from "@/lib/auth/usuario";
-import { crearClienteServidor } from "@/lib/supabase/server";
-import { Aviso } from "@/components/aviso";
+import { Plus, Users } from "lucide-react";
+import { cn } from "cn";
+import { EtiquetaRol } from "@/components/etiqueta-rol";
+import { FormularioUnirse } from "@/components/formulario-unirse";
+import { buttonVariants } from "@/components/ui/button";
+import { listarAsignaciones } from "@/lib/asignaciones/datos";
 
 export const metadata: Metadata = { title: "Mis asignaciones · Ayudantías" };
 
@@ -16,74 +20,71 @@ export default function PaginaAsignaciones() {
         Las asignaciones que administras como encargado y aquellas en que
         participas.
       </p>
-      <Suspense fallback={<ListaCargando />}>
-        <ListaAsignaciones />
-      </Suspense>
+      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
+        <Suspense fallback={<ListaCargando />}>
+          <ListaAsignaciones />
+        </Suspense>
+        <aside className="flex flex-col gap-4">
+          <section className="bg-card rounded-xl border p-5">
+            <h2 className="text-lg font-bold">Crear una asignación</h2>
+            <p className="text-muted-foreground mt-1 mb-4 text-sm">
+              Define los horarios y comparte el código con los ayudantes.
+            </p>
+            <Link
+              href="/asignaciones/nueva"
+              className={cn(buttonVariants(), "h-[46px] w-full text-base")}
+            >
+              <Plus aria-hidden />
+              Crear asignación
+            </Link>
+          </section>
+          <section className="bg-card rounded-xl border p-5">
+            <h2 className="mb-3 text-lg font-bold">Unirte con un código</h2>
+            <FormularioUnirse />
+          </section>
+        </aside>
+      </div>
     </>
   );
 }
 
-type Rol = "encargado" | "participante";
-
 async function ListaAsignaciones() {
-  const usuario = await obtenerUsuario();
-  const supabase = await crearClienteServidor();
-  // RLS solo devuelve las asignaciones del encargado y aquellas en que
-  // participa el usuario.
-  const { data, error } = await supabase
-    .from("asignacion")
-    .select("id_asignacion, nombre, codigo, id_usuario")
-    .order("nombre");
-
-  if (error)
-    return (
-      <Aviso>No pudimos cargar tus asignaciones. Recarga la página.</Aviso>
-    );
-
-  const asignaciones = (data ?? []).map((a) => ({
-    ...a,
-    rol: (a.id_usuario === usuario.id ? "encargado" : "participante") as Rol,
-  }));
+  const asignaciones = await listarAsignaciones();
 
   if (asignaciones.length === 0)
     return (
-      <div className="bg-card text-muted-foreground rounded-xl border border-dashed p-8 text-center">
-        Todavía no tienes asignaciones.
+      <div className="bg-card text-muted-foreground flex min-h-40 items-center justify-center rounded-xl border border-dashed p-8 text-center">
+        Todavía no tienes asignaciones. Crea una o únete con el código que te
+        dio el encargado.
       </div>
     );
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid content-start gap-4 sm:grid-cols-2">
       {asignaciones.map((a) => (
-        <li
-          key={a.id_asignacion}
-          className="bg-card flex flex-col gap-3 rounded-xl border p-5"
-        >
-          <EtiquetaRol rol={a.rol} />
-          <h2 className="text-lg leading-snug font-bold">{a.nombre}</h2>
-          {a.rol === "encargado" && (
-            <p className="text-muted-foreground text-sm">
-              Código para unirse:{" "}
-              <span className="text-foreground font-mono tabular-nums">
-                {a.codigo}
-              </span>
+        <li key={a.id}>
+          <Link
+            href={`/asignaciones/${a.id}`}
+            className="bg-card hover:border-primary focus-visible:outline-ring flex h-full flex-col gap-3 rounded-xl border p-5 transition-colors focus-visible:outline-3 focus-visible:outline-offset-2"
+          >
+            <EtiquetaRol rol={a.rol} />
+            <h2 className="text-lg leading-snug font-bold">{a.nombre}</h2>
+            <p className="text-muted-foreground mt-auto text-sm">
+              {a.rol === "encargado" ? (
+                <span className="flex items-center gap-1.5">
+                  <Users className="size-4" aria-hidden />
+                  {a.participantes === 1
+                    ? "1 participante"
+                    : `${a.participantes} participantes`}
+                </span>
+              ) : (
+                <>Encargado: {a.encargado.nombre || a.encargado.email}</>
+              )}
             </p>
-          )}
+          </Link>
         </li>
       ))}
     </ul>
-  );
-}
-
-function EtiquetaRol({ rol }: { rol: Rol }) {
-  return rol === "encargado" ? (
-    <span className="bg-primary text-primary-foreground w-fit rounded-md px-2 py-0.5 text-xs font-semibold">
-      Encargado
-    </span>
-  ) : (
-    <span className="bg-secondary text-secondary-foreground w-fit rounded-md border px-2 py-0.5 text-xs font-semibold">
-      Participante
-    </span>
   );
 }
 
@@ -92,12 +93,12 @@ function ListaCargando() {
     <ul
       aria-busy="true"
       aria-label="Cargando asignaciones"
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid content-start gap-4 sm:grid-cols-2"
     >
-      {[0, 1, 2].map((i) => (
+      {[0, 1].map((i) => (
         <li
           key={i}
-          className="bg-card h-32 animate-pulse rounded-xl border motion-reduce:animate-none"
+          className="bg-card h-36 animate-pulse rounded-xl border motion-reduce:animate-none"
         />
       ))}
     </ul>
