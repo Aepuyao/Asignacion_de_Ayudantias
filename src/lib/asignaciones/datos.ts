@@ -160,3 +160,31 @@ export async function listarPlanillas(): Promise<Planilla[]> {
     }))
     .sort((a, b) => Number(b.predefinida) - Number(a.predefinida));
 }
+
+export interface Bloque {
+  id: string;
+  dia: number;
+  horaInicio: string;
+  horaTermino: string;
+  etiqueta: string | null;
+}
+
+/** Bloques de una planilla que el usuario puede ver. */
+export async function listarBloques(idPlanilla: string): Promise<Bloque[]> {
+  if (!esUuid(idPlanilla)) return [];
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase
+    .from("bloque")
+    .select("id_bloque, dia, hora_inicio, hora_termino, etiqueta")
+    .eq("id_planilla", idPlanilla)
+    .order("dia")
+    .order("hora_inicio");
+  if (error) throw new Error("No se pudieron cargar los bloques");
+  return data.map((b) => ({
+    id: b.id_bloque as string,
+    dia: b.dia as number,
+    horaInicio: b.hora_inicio as string,
+    horaTermino: b.hora_termino as string,
+    etiqueta: b.etiqueta as string | null,
+  }));
+}
