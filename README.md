@@ -9,6 +9,12 @@ El proyecto busca resolver dos situaciones:
 - **Asignación de ayudantes a paralelos:** el profesor define los horarios y cuántos ayudantes necesita en cada uno, los ayudantes marcan su disponibilidad y el sistema los asigna automáticamente, cubriendo la mayor cantidad posible de horarios.
 - **Coordinación entre ayudante y alumnos:** una herramienta similar a [when2meet](https://www.when2meet.com/) para encontrar los horarios con mayor disponibilidad, con bloqueo de horarios del ayudante y planillas de bloques universitarios, como la de la USM.
 
+## Equipo de Desarrollo
+
+| Integrante | Rol | Contacto |
+| :--- | :--- | :--- |
+| **Alonso Epuyao** | Arquitectura & Backend | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/Aepuyao) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/alonso-epuyao-islas-915a03225/)|
+| **Iván Órdenes** | Frontend & Testing | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/IvanOrdenesGuzman) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/iv%C3%A1n-%C3%B3rdenes/)|
 ## Funcionalidades implementadas
 
 Los roles dependen de cada asignación: quien la crea es su **encargado** y quien se une con el código es **participante**. Una misma cuenta puede ser encargado de una asignación y participante de otra.
@@ -148,11 +154,3 @@ Funciones disponibles para la aplicación:
 - Cada pull request y cada cambio en `main` ejecutan lint, formato, tipos, pruebas y build con GitHub Actions ([ci.yml](.github/workflows/ci.yml)).
 - Vercel publica automáticamente la rama `main` y crea una vista previa para cada pull request. Las mismas dos variables de `.env.example` deben estar en _Settings › Environment Variables_ del proyecto de Vercel.
 - En Supabase, _Authentication › URL Configuration_ debe tener la URL de Vercel como _Site URL_ y `https://<dominio>/auth/confirmar` en _Redirect URLs_, para que funcione el enlace de confirmación de correo.
-
-## Autor
-
-Alonso Epuyao
-
-## Co-Autor
-
-Iván Órdenes
