@@ -152,3 +152,7 @@ Funciones disponibles para la aplicación:
 ## Autor
 
 Alonso Epuyao
+
+## Co-Autor
+
+Iván Órdenes
