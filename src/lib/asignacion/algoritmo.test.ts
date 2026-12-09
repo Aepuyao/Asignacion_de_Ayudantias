@@ -140,6 +140,113 @@ function optimoExhaustivo(
   return mejor;
 }
 
+/**
+ * Referencia independiente: flujo máximo de costo mínimo (caminos más cortos
+ * sucesivos con Bellman-Ford) sobre la misma red, donde el k-ésimo horario de
+ * una persona cuesta k. Devuelve la cobertura y el costo de carga óptimos.
+ */
+function optimoCostoMinimo(
+  horarios: HorarioEntrada[],
+  selecciones: SeleccionEntrada[],
+) {
+  const destino: number[] = [];
+  const cap: number[] = [];
+  const costo: number[] = [];
+  const sal: number[][] = [];
+  const nodo = () => sal.push([]) - 1;
+  const arista = (a: number, b: number, c: number, w: number) => {
+    sal[a].push(destino.length);
+    destino.push(b);
+    cap.push(c);
+    costo.push(w);
+    sal[b].push(destino.length);
+    destino.push(a);
+    cap.push(0);
+    costo.push(-w);
+  };
+
+  const o = nodo();
+  const t = nodo();
+  const nh = new Map(horarios.map((h) => [h.id, nodo()]));
+  for (const h of horarios) arista(nh.get(h.id)!, t, h.cantAyudantes, 0);
+  for (const s of selecciones) {
+    const disp = [...new Set(s.horarios)].map((id) =>
+      horarios.find((h) => h.id === id)!,
+    );
+    const ns = nodo();
+    for (let k = 1; k <= Math.min(s.cantAyudantias, disp.length); k++)
+      arista(o, ns, 1, k);
+    // Un nodo por componente de choque (mismo agrupamiento encadenado).
+    const ordenados = [...disp].sort(
+      (a, b) => a.dia - b.dia || a.horaInicio.localeCompare(b.horaInicio),
+    );
+    const grupoDe = new Map<string, number>();
+    let grupo = -1;
+    for (const h of ordenados) {
+      const previo = horarios
+        .filter((x) => grupoDe.has(x.id) && chocanEncadenado(x, h, horarios))
+        .map((x) => grupoDe.get(x.id)!)[0];
+      if (previo === undefined) {
+        grupo = nodo();
+        arista(ns, grupo, 1, 0);
+        grupoDe.set(h.id, grupo);
+      } else grupoDe.set(h.id, previo);
+    }
+    for (const h of disp) arista(grupoDe.get(h.id)!, nh.get(h.id)!, 1, 0);
+  }
+
+  let cobertura = 0;
+  let total = 0;
+  for (;;) {
+    const d = new Array(sal.length).fill(Infinity);
+    const llegada = new Array(sal.length).fill(-1);
+    d[o] = 0;
+    for (let cambio = true; cambio;) {
+      cambio = false;
+      for (let u = 0; u < sal.length; u++)
+        if (d[u] < Infinity)
+          for (const e of sal[u])
+            if (cap[e] > 0 && d[u] + costo[e] < d[destino[e]]) {
+              d[destino[e]] = d[u] + costo[e];
+              llegada[destino[e]] = e;
+              cambio = true;
+            }
+    }
+    if (d[t] === Infinity) return { cobertura, costo: total };
+    for (let v = t; v !== o; v = destino[llegada[v] ^ 1]) {
+      cap[llegada[v]]--;
+      cap[llegada[v] ^ 1]++;
+    }
+    cobertura++;
+    total += d[t];
+  }
+}
+
+/**
+ * Si a y b quedan en el mismo grupo de choque: mismo día y unidos por una
+ * cadena de horarios que se solapan.
+ */
+function chocanEncadenado(
+  a: HorarioEntrada,
+  b: HorarioEntrada,
+  horarios: HorarioEntrada[],
+): boolean {
+  if (a.dia !== b.dia) return false;
+  const delDia = horarios.filter((h) => h.dia === a.dia);
+  const vistos = new Set([a.id]);
+  const pila = [a];
+  while (pila.length) {
+    const x = pila.pop()!;
+    if (x.id === b.id) return true;
+    for (const y of delDia)
+      if (!vistos.has(y.id) && chocan(x, y)) {
+        vistos.add(y.id);
+        pila.push(y);
+      }
+  }
+  return false;
+}
+
 /** Generador pseudoaleatorio con semilla, para que las pruebas se repitan. */
 function aleatorio(semilla: number) {
   let a = semilla >>> 0;
@@ -422,6 +529,74 @@ describe("asignar", () => {
         optimo.costo,
       );
     }
+  });
+
+  it("coincide con el flujo de costo mínimo en 100 casos medianos al azar", () => {
+    for (let semilla = 1; semilla <= 100; semilla++) {
+      const rnd = aleatorio(10_000 + semilla);
+      const horarios: HorarioEntrada[] = [];
+      for (let i = 0; i < 4 + Math.floor(rnd() * 20); i++) {
+        const [ini, fin] = BLOQUES[Math.floor(rnd() * BLOQUES.length)];
+        horarios.push(
+          horario(
+            `h${i}`,
+            1 + Math.floor(rnd() * 3),
+            ini,
+            fin,
+            1 + Math.floor(rnd() * 3),
+          ),
+        );
+      }
+      // A veces un bloque que cruza a otros, para probar grupos encadenados.
+      if (rnd() < 0.3) horarios.push(horario("cruce", 1, "09:00", "11:30", 2));
+      const selecciones: SeleccionEntrada[] = [];
+      for (let i = 0; i < 3 + Math.floor(rnd() * 25); i++) {
+        const disp = horarios.filter(() => rnd() < 0.3).map((h) => h.id);
+        selecciones.push(seleccion(`s${i}`, disp, 1 + Math.floor(rnd() * 3)));
+      }
+
+      const r = asignar(horarios, selecciones);
+      const carga = verificarValida(horarios, selecciones, r);
+      const optimo = optimoCostoMinimo(horarios, selecciones);
+      expect(r.cuposCubiertos, `cobertura, semilla ${semilla}`).toBe(
+        optimo.cobertura,
+      );
+      expect(costoCarga(carga), `equilibrio, semilla ${semilla}`).toBe(
+        optimo.costo,
+      );
+    }
+  });
+
+  it("resuelve 1000 ayudantes rápido, para recalcular con cada envío", () => {
+    // 6 días × 4 bloques × 8 paralelos = 192 horarios.
+    const rnd = aleatorio(7);
+    const horarios: HorarioEntrada[] = [];
+    for (let dia = 1; dia <= 6; dia++)
+      for (const [ini, fin] of BLOQUES)
+        for (let p = 1; p <= 8; p++)
+          horarios.push(horario(`d${dia}-${ini}-p${p}`, dia, ini, fin, 0));
+    const selecciones = Array.from({ length: 1000 }, (_, i) =>
+      seleccion(
+        `s${i}`,
+        horarios.filter(() => rnd() < 0.35).map((h) => h.id),
+        1 + Math.floor(rnd() * 3),
+      ),
+    );
+    // Tantos cupos como capacidades, como en el uso real.
+    const capacidades = selecciones.reduce((t, s) => t + s.cantAyudantias, 0);
+    for (let k = 0; k < capacidades; k++)
+      horarios[k % horarios.length].cantAyudantes++;
+
+    const inicio = performance.now();
+    const r = asignar(horarios, selecciones);
+    const ms = performance.now() - inicio;
+
+    const carga = verificarValida(horarios, selecciones, r);
+    expect(r.cuposCubiertos).toBe(r.cuposTotales);
+    // Con cobertura completa, cada persona recibe exactamente su capacidad.
+    for (const s of selecciones)
+      expect(carga.get(s.id) ?? 0).toBe(s.cantAyudantias);
+    expect(ms).toBeLessThan(1000);
   });
 
   it("resuelve un volumen mayor al esperado en poco tiempo", () => {
