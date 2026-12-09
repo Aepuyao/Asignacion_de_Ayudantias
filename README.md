@@ -11,10 +11,11 @@ El proyecto busca resolver dos situaciones:
 
 ## Equipo de Desarrollo
 
-| Integrante | Rol | Contacto |
-| :--- | :--- | :--- |
-| **Alonso Epuyao** | Arquitectura & Backend | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/Aepuyao) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/alonso-epuyao-islas-915a03225/)|
-| **Iván Órdenes** | Frontend & Testing | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/IvanOrdenesGuzman) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/iv%C3%A1n-%C3%B3rdenes/)|
+| Integrante        | Rol                    | Contacto                                                                                                                                                                                                                                                                                       |
+| :---------------- | :--------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Alonso Epuyao** | Arquitectura & Backend | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/Aepuyao) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/alonso-epuyao-islas-915a03225/)    |
+| **Iván Órdenes**  | Frontend & Testing     | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/IvanOrdenesGuzman) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/iv%C3%A1n-%C3%B3rdenes/) |
+
 ## Funcionalidades implementadas
 
 Los roles dependen de cada asignación: quien la crea es su **encargado** y quien se une con el código es **participante**. Una misma cuenta puede ser encargado de una asignación y participante de otra.
