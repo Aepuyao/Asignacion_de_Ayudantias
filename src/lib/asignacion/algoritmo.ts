@@ -1,22 +1,27 @@
 /**
  * Asignación de ayudantes a horarios (T10).
  *
- * Se resuelve como flujo máximo de costo mínimo:
+ * Se resuelve como flujo máximo en esta red:
  *
  *   origen ─▶ selección ─▶ grupo de choque ─▶ horario ─▶ destino
  *
  * - origen → selección: una arista de capacidad 1 por cada horario que la
- *   persona puede recibir (cantAyudantias). La k-ésima cuesta k, así que un
- *   segundo horario solo se entrega si no hay otra forma de cubrir ese cupo, y
- *   la carga queda repartida.
+ *   persona puede recibir (cantAyudantias). La k-ésima es de "nivel k".
  * - selección → grupo: capacidad 1. Un grupo reúne los horarios de un mismo día
  *   que se solapan (directa o encadenadamente), así nadie recibe dos horarios
  *   que choquen.
  * - grupo → horario: capacidad 1, solo si la persona marcó ese horario.
  * - horario → destino: capacidad cantAyudantes.
  *
- * El flujo máximo cubre la mayor cantidad posible de cupos; entre todas las
- * soluciones con esa cobertura, el costo mínimo elige la más equilibrada.
+ * El flujo se calcula con Dinic por niveles: primero solo están abiertas las
+ * aristas de nivel 1 (un horario por persona) y se maximiza el flujo; luego se
+ * abren las de nivel 2 y se sigue aumentando sobre el flujo que ya hay, y así.
+ * Un camino de aumento nunca vuelve a entrar al origen, así que nadie pierde lo
+ * que recibió en un nivel anterior. Al final el flujo es máximo (la mayor
+ * cobertura posible) y la carga queda repartida: es la misma solución que un
+ * flujo de costo mínimo donde el k-ésimo horario de una persona cuesta k (las
+ * aristas del origen que se pueden saturar juntas forman un matroide, y llenar
+ * por niveles es el algoritmo voraz por costo creciente).
  */
 
 export interface HorarioEntrada {
@@ -157,9 +162,11 @@ function asignarLibres(
   const nodoHorario = horarios.map(() => red.nodo());
   horarios.forEach((h, i) => {
     const cupos = Math.max(0, Math.floor(h.cantAyudantes));
-    if (cupos > 0) red.arista(nodoHorario[i], destino, cupos, 0);
+    if (cupos > 0) red.arista(nodoHorario[i], destino, cupos);
   });
 
+  // niveles[k - 1]: aristas origen → selección de nivel k, cerradas al inicio.
+  const niveles: number[][] = [];
   // Aristas grupo → horario, para leer la solución al final.
   const aristasAsignacion: {
     arista: number;
@@ -179,7 +186,8 @@ function asignarLibres(
     if (maximo === 0) continue;
 
     const nodoSeleccion = red.nodo();
-    for (let k = 1; k <= maximo; k++) red.arista(origen, nodoSeleccion, 1, k);
+    for (let k = 1; k <= maximo; k++)
+      (niveles[k - 1] ??= []).push(red.arista(origen, nodoSeleccion, 0));
 
     const nodoGrupo = new Map<number, number>();
     for (const i of disponibles) {
@@ -188,17 +196,20 @@ function asignarLibres(
       if (nodo === undefined) {
         nodo = red.nodo();
         nodoGrupo.set(g, nodo);
-        red.arista(nodoSeleccion, nodo, 1, 0);
+        red.arista(nodoSeleccion, nodo, 1);
       }
       aristasAsignacion.push({
-        arista: red.arista(nodo, nodoHorario[i], 1, 0),
+        arista: red.arista(nodo, nodoHorario[i], 1),
         seleccion: s.id,
         horario: horarios[i].id,
       });
     }
   }
 
-  red.flujoMaximoCostoMinimo(origen, destino);
+  for (const nivel of niveles) {
+    for (const arista of nivel) red.abrir(arista, 1);
+    red.flujoMaximo(origen, destino);
+  }
 
   const asignaciones = aristasAsignacion
     .filter((a) => red.flujo(a.arista) > 0)
@@ -281,11 +292,10 @@ function validarIds(items: readonly { id: string }[], nombre: string): void {
   }
 }
 
-/** Red de flujo con costos; aristas en arreglos paralelos (i ^ 1 es la inversa). */
+/** Red de flujo; aristas en arreglos paralelos (i ^ 1 es la inversa). */
 class Red {
   private destinoArista: number[] = [];
   private capacidad: number[] = [];
-  private costo: number[] = [];
   private salientes: number[][] = [];
 
   nodo(): number {
@@ -293,19 +303,18 @@ class Red {
     return this.salientes.length - 1;
   }
 
-  arista(
-    desde: number,
-    hasta: number,
-    capacidad: number,
-    costo: number,
-  ): number {
+  arista(desde: number, hasta: number, capacidad: number): number {
     const id = this.destinoArista.length;
     this.destinoArista.push(hasta, desde);
     this.capacidad.push(capacidad, 0);
-    this.costo.push(costo, -costo);
     this.salientes[desde].push(id);
     this.salientes[hasta].push(id + 1);
     return id;
+  }
+
+  /** Suma capacidad a una arista (para abrir un nivel cerrado). */
+  abrir(arista: number, capacidad: number): void {
+    this.capacidad[arista] += capacidad;
   }
 
   /** Flujo que pasa por una arista: la capacidad acumulada en su inversa. */
@@ -314,53 +323,54 @@ class Red {
   }
 
   /**
-   * Caminos más cortos sucesivos (Bellman-Ford con cola, por los costos
-   * negativos de las aristas inversas) hasta que no quede camino.
+   * Dinic: aumenta el flujo actual hasta que sea máximo. En cada fase arma la
+   * red por niveles con un BFS desde el origen y la satura con caminos que
+   * solo avanzan de un nivel al siguiente.
    */
-  flujoMaximoCostoMinimo(origen: number, destino: number): void {
+  flujoMaximo(origen: number, destino: number): void {
     const n = this.salientes.length;
-    for (;;) {
-      const distancia = new Array<number>(n).fill(Infinity);
-      const llegada = new Array<number>(n).fill(-1);
-      const enCola = new Array<boolean>(n).fill(false);
-      distancia[origen] = 0;
+    const nivel = new Int32Array(n);
+    const siguiente = new Int32Array(n);
+
+    const bfs = (): boolean => {
+      nivel.fill(-1);
+      nivel[origen] = 0;
       const cola = [origen];
-      enCola[origen] = true;
       for (let c = 0; c < cola.length; c++) {
         const u = cola[c];
-        enCola[u] = false;
         for (const e of this.salientes[u]) {
-          if (this.capacidad[e] <= 0) continue;
           const v = this.destinoArista[e];
-          const d = distancia[u] + this.costo[e];
-          if (d < distancia[v]) {
-            distancia[v] = d;
-            llegada[v] = e;
-            if (!enCola[v]) {
-              enCola[v] = true;
-              cola.push(v);
-            }
+          if (this.capacidad[e] > 0 && nivel[v] < 0) {
+            nivel[v] = nivel[u] + 1;
+            cola.push(v);
           }
         }
       }
-      if (distancia[destino] === Infinity) return;
+      return nivel[destino] >= 0;
+    };
 
-      let paso = Infinity;
-      for (
-        let v = destino;
-        v !== origen;
-        v = this.destinoArista[llegada[v] ^ 1]
-      ) {
-        paso = Math.min(paso, this.capacidad[llegada[v]]);
+    // Busca un camino de aumento en la red por niveles y empuja por él.
+    // `siguiente` recuerda qué aristas ya se agotaron, para no revisarlas otra vez.
+    const empujar = (u: number, limite: number): number => {
+      if (u === destino) return limite;
+      const aristas = this.salientes[u];
+      for (; siguiente[u] < aristas.length; siguiente[u]++) {
+        const e = aristas[siguiente[u]];
+        const v = this.destinoArista[e];
+        if (this.capacidad[e] <= 0 || nivel[v] !== nivel[u] + 1) continue;
+        const paso = empujar(v, Math.min(limite, this.capacidad[e]));
+        if (paso > 0) {
+          this.capacidad[e] -= paso;
+          this.capacidad[e ^ 1] += paso;
+          return paso;
+        }
       }
-      for (
-        let v = destino;
-        v !== origen;
-        v = this.destinoArista[llegada[v] ^ 1]
-      ) {
-        this.capacidad[llegada[v]] -= paso;
-        this.capacidad[llegada[v] ^ 1] += paso;
-      }
+      return 0;
+    };
+
+    while (bfs()) {
+      siguiente.fill(0);
+      while (empujar(origen, Infinity) > 0);
     }
   }
 }
