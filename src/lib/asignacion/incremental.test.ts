@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   asignar,
   asignarIncremental,
+  avisosParaCompletar,
   bloquesQueAyudan,
   chocan,
   proponerSoluciones,
@@ -486,6 +487,103 @@ describe("bloquesQueAyudan", () => {
         );
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Avisos para completar la asignación
+// ---------------------------------------------------------------------------
+
+describe("avisosParaCompletar", () => {
+  const ordenBloque = (a: string, b: string) =>
+    Number(a.split("-")[0]) - Number(b.split("-")[0]) ||
+    Number(a.split("-")[1]) - Number(b.split("-")[1]);
+
+  it("no avisa si la asignación está completa", () => {
+    const horarios = [horario("lun", 1, 0)];
+    const selecciones = [seleccion("ana", ["lun"]), seleccion("beto", [])];
+    expect(avisosParaCompletar({ horarios, selecciones })).toEqual([]);
+  });
+
+  // Ana está en lun; beto marcó lun pero no cabe; caro no marcó nada. Vie no
+  // tiene a nadie: beto y caro pueden tomarlo, y ana también, si le deja lun
+  // a beto.
+  const horarios = [horario("lun", 1, 0), horario("vie", 5, 0)];
+  const selecciones = [
+    seleccion("ana", ["lun"]),
+    seleccion("beto", ["lun"]),
+    seleccion("caro", []),
+  ];
+  const previas = [{ idSeleccion: "ana", idHorario: "lun" }];
+
+  it("avisa a quien puede cubrir un cupo, directo o cediendo su lugar", () => {
+    expect(avisosParaCompletar({ horarios, selecciones, previas })).toEqual([
+      { idSeleccion: "ana", bloques: ["5-495"] },
+      { idSeleccion: "beto", bloques: ["5-495"] },
+      { idSeleccion: "caro", bloques: ["5-495"] },
+    ]);
+  });
+
+  it("no pide bloques de horarios de los que el encargado sacó a la persona", () => {
+    expect(
+      avisosParaCompletar(
+        { horarios, selecciones, previas },
+        new Map([["caro", ["vie"]]]),
+      ),
+    ).toEqual([
+      { idSeleccion: "ana", bloques: ["5-495"] },
+      { idSeleccion: "beto", bloques: ["5-495"] },
+    ]);
+  });
+
+  it("coincide con la búsqueda exhaustiva en 300 casos chicos", () => {
+    let conAvisos = 0;
+    for (let semilla = 1; semilla <= 300; semilla++) {
+      const { horarios, selecciones } = casoChico(semilla, 5, 4);
+      const actual = asignar(horarios, selecciones);
+      const previas = actual.asignaciones;
+      const bloques = [...new Set(horarios.map(bloqueDe))].sort(ordenBloque);
+      const esperado = selecciones.flatMap((s) => {
+        const sirven = bloques.filter((b) => {
+          const delBloque = horarios.filter((h) => bloqueDe(h) === b);
+          if (delBloque.some((h) => s.horarios.includes(h.id))) return false;
+          const con = selecciones.map((x) =>
+            x.id === s.id
+              ? {
+                  ...x,
+                  horarios: [...x.horarios, ...delBloque.map((h) => h.id)],
+                }
+              : x,
+          );
+          // asignarIncremental no le quita ayudantías a nadie.
+          return (
+            asignarIncremental({ horarios, selecciones: con, previas })
+              .cuposCubiertos > actual.cuposCubiertos
+          );
+        });
+        return sirven.length > 0
+          ? [{ idSeleccion: s.id, bloques: sirven }]
+          : [];
+      });
+      const r = avisosParaCompletar({ horarios, selecciones, previas });
+      expect(r, `semilla ${semilla}`).toEqual(esperado);
+      if (r.length > 0) conAvisos++;
+    }
+    expect(conAvisos).toBeGreaterThan(50);
+  });
+
+  it("calcula los avisos de 1000 postulantes en menos de 1 segundo", () => {
+    const { horarios, selecciones } = casoGrande(1000, 11, 0.06);
+    const actual = asignar(horarios, selecciones);
+    expect(actual.sinCubrir.length).toBeGreaterThan(0);
+    const inicio = performance.now();
+    const r = avisosParaCompletar({
+      horarios,
+      selecciones,
+      previas: actual.asignaciones,
+    });
+    expect(performance.now() - inicio).toBeLessThan(1000);
+    expect(r.length).toBeGreaterThan(0);
   });
 });
 

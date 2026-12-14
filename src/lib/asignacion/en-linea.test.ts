@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  alcanzaUmbralAvisos,
   calcularEnLinea,
   leerEntradaEnLinea,
   type EntradaEnLinea,
@@ -64,6 +65,20 @@ describe("leerEntradaEnLinea", () => {
     expect(e.previas).toEqual([{ idSeleccion: "beto", idHorario: "lun" }]);
   });
 
+  it("lee quiénes se registraron y de qué horarios los sacaron", () => {
+    const e = leerEntradaEnLinea({
+      ...json,
+      selecciones: [
+        { id: "ana", maximo: 2, horarios: [], registrada: true },
+        { id: "beto", maximo: 1, horarios: [], excluidos: ["mar"] },
+      ],
+    });
+    expect(e.registradas).toEqual(["ana"]);
+    expect(e.excluidos).toEqual(new Map([["beto", ["mar"]]]));
+    // Sin los campos nuevos, nadie está registrado.
+    expect(leerEntradaEnLinea(json).registradas).toEqual([]);
+  });
+
   it("rechaza datos sin horarios ni selecciones", () => {
     expect(() => leerEntradaEnLinea(null)).toThrow();
     expect(() => leerEntradaEnLinea({ version: 1 })).toThrow();
@@ -110,6 +125,62 @@ describe("calcularEnLinea", () => {
     expect(r.asignaciones).toHaveLength(1);
   });
 
+  it("avisa desde que los registrados cubren el 70% de los cupos", () => {
+    // 10 cupos: lun 1, mar 1, mie 8. Con 7 ayudantías registradas se avisa;
+    // con 6, no.
+    const horarios = leerEntradaEnLinea(json).horarios.map((h) =>
+      h.id === "mie" ? { ...h, cantAyudantes: 8 } : h,
+    );
+    const selecciones = [
+      { id: "ana", cantAyudantias: 2, horarios: ["lun"] },
+      { id: "beto", cantAyudantias: 1, horarios: ["lun"] },
+      { id: "caro", cantAyudantias: 3, horarios: [] },
+      { id: "dani", cantAyudantias: 1, horarios: [] },
+    ];
+    const base: EntradaEnLinea = {
+      ...leerEntradaEnLinea(json),
+      horarios,
+      selecciones,
+    };
+    const bajo = { ...base, registradas: ["ana", "beto", "caro"] };
+    const sobre = { ...base, registradas: ["ana", "beto", "caro", "dani"] };
+    expect(alcanzaUmbralAvisos(bajo)).toBe(false);
+    expect(alcanzaUmbralAvisos(sobre)).toBe(true);
+    expect(calcularEnLinea(bajo).avisos).toEqual([]);
+    // Beto está en lun. Ana, caro y dani pueden ir a mar o mie; beto también,
+    // dejándole lun a ana.
+    expect(calcularEnLinea(sobre).avisos).toEqual(
+      ["ana", "beto", "caro", "dani"].map((idSeleccion) => ({
+        idSeleccion,
+        bloques: ["MAR", "MIE"],
+      })),
+    );
+    // Sin cupos no se avisa.
+    expect(alcanzaUmbralAvisos({ ...sobre, horarios: [] })).toBe(false);
+  });
+
+  it("no calcula avisos si no se piden o si no falta nada", () => {
+    const e = { ...leerEntradaEnLinea(json), registradas: ["ana", "beto"] };
+    expect(calcularEnLinea(e).avisos.length).toBeGreaterThan(0);
+    expect(calcularEnLinea(e, false).avisos).toEqual([]);
+    const completa = {
+      ...e,
+      horarios: e.horarios.filter((h) => h.id === "lun"),
+    };
+    expect(calcularEnLinea(completa).avisos).toEqual([]);
+  });
+
+  it("no pide bloques de horarios de los que el encargado sacó a la persona", () => {
+    const e = {
+      ...leerEntradaEnLinea(json),
+      registradas: ["ana", "beto"],
+      excluidos: new Map([["ana", ["mar"]]]),
+    };
+    expect(
+      calcularEnLinea(e).avisos.find((a) => a.idSeleccion === "ana")?.bloques,
+    ).toEqual(["MIE"]);
+  });
+
   it("calcula con 1000 postulantes en menos de 1 segundo", () => {
     // Postulantes que llegan de a uno: cada uno parte de la asignación
     // anterior, como en la aplicación. Se mide el último cálculo completo.
@@ -143,6 +214,9 @@ describe("calcularEnLinea", () => {
       selecciones: selecciones.slice(0, 999),
       fijas: [],
       previas: [],
+      // Todos registrados: el cálculo incluye los avisos.
+      registradas: selecciones.map((s) => s.id),
+      excluidos: new Map(),
     };
     const { asignaciones: previas } = calcularEnLinea(base);
     const inicio = performance.now();

@@ -33,7 +33,7 @@ export async function consultarEnLinea(
   idAsignacion: string,
 ): Promise<EstadoPostulante | null> {
   const supabase = await crearClienteServidor();
-  return calcularEnLinea(await leer(supabase, idAsignacion)).estado;
+  return calcularEnLinea(await leer(supabase, idAsignacion), false).estado;
 }
 
 /**
@@ -74,12 +74,34 @@ async function intentarRecalcular(
     });
     // Un rechazo por validez también puede venir de un cambio de otra persona
     // que aún no recalcula (por ejemplo, desmarcó un bloque): se reintenta.
-    if (!error && data === true)
+    if (!error && data === true) {
+      await sincronizarAvisos(supabase, idAsignacion, calculo);
       return { guardado: true, estado: calculo.estado };
+    }
     if (error && !error.message.includes("Resultado no válido")) {
       console.error("guardar_en_linea rechazó el recálculo", error.message);
       break;
     }
   }
   return { guardado: false, estado: null };
+}
+
+/**
+ * Deja vigentes los avisos del sistema del cálculo (T24). Si falla, la
+ * asignación ya quedó guardada: el próximo recálculo los sincroniza.
+ */
+async function sincronizarAvisos(
+  supabase: Cliente,
+  idAsignacion: string,
+  calculo: CalculoEnLinea,
+): Promise<void> {
+  const { error } = await supabase.rpc("sincronizar_avisos_sistema", {
+    p_asignacion: idAsignacion,
+    p_avisos: calculo.avisos.map((a) => ({
+      s: a.idSeleccion,
+      bloques: a.bloques,
+    })),
+  });
+  if (error)
+    console.error("No se pudieron sincronizar los avisos", error.message);
 }

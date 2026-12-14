@@ -16,12 +16,14 @@ import type { Bloque } from "@/lib/asignaciones/datos";
 import type { ResumenBloque } from "@/lib/disponibilidad/datos";
 import { marcarAvisoLeido, marcarBloques } from "@/lib/disponibilidad/acciones";
 
-/** Aviso del encargado, con la fecha ya formateada en el servidor. */
+/** Aviso con la fecha ya formateada en el servidor. */
 export interface AvisoVista {
   id: string;
   bloques: string[];
   fecha: string;
   leido: boolean;
+  /** Lo pidió el encargado o el sistema, para completar la asignación. */
+  origen: "encargado" | "sistema";
 }
 
 interface Props {
@@ -66,7 +68,9 @@ export function EditorDisponibilidad({
   const [guardado, setGuardado] = useState<Guardado>("listo");
   const [error, setError] = useState<string | null>(null);
   const [cambios, setCambios] = useState(0);
-  const [avisos, setAvisos] = useState(avisosIniciales);
+  const [leidos, setLeidos] = useState<ReadonlySet<string>>(
+    () => new Set(avisosIniciales.filter((a) => a.leido).map((a) => a.id)),
+  );
   const [avisoAbierto, setAvisoAbierto] = useState<string | null>(null);
   // Los cambios se guardan en orden, uno tras otro.
   const cola = useRef<Promise<void>>(Promise.resolve());
@@ -113,12 +117,18 @@ export function EditorDisponibilidad({
     [aplicar, idAsignacion],
   );
 
+  // Basta con marcar uno de los bloques de un aviso del sistema: desde ahí
+  // ya no se muestra (al recalcular, el servidor lo retira o lo actualiza).
+  const avisos = avisosIniciales
+    .filter(
+      (a) => a.origen !== "sistema" || !a.bloques.some((b) => marcados.has(b)),
+    )
+    .map((a) => ({ ...a, leido: leidos.has(a.id) }));
+
   function abrirAviso(aviso: AvisoVista) {
     setAvisoAbierto(aviso.id);
     if (aviso.leido) return;
-    setAvisos((lista) =>
-      lista.map((a) => (a.id === aviso.id ? { ...a, leido: true } : a)),
-    );
+    setLeidos((anterior) => new Set(anterior).add(aviso.id));
     // Si falla, el aviso vuelve a aparecer como nuevo la próxima vez.
     void marcarAvisoLeido(aviso.id).catch(() => undefined);
   }
@@ -184,7 +194,7 @@ export function EditorDisponibilidad({
             className="font-heading flex items-center gap-2 text-lg font-semibold"
           >
             <Bell className="size-5" aria-hidden />
-            Avisos del encargado
+            Avisos
             {nuevos > 0 && (
               <span className="bg-warning text-warning-foreground rounded-full px-2 py-0.5 text-xs font-semibold">
                 {nuevos === 1 ? "1 nuevo" : `${nuevos} nuevos`}
@@ -202,11 +212,23 @@ export function EditorDisponibilidad({
               >
                 <p className="text-sm">
                   {!a.leido && <span className="font-semibold">Nuevo · </span>}
-                  Te pide revisar{" "}
-                  {a.bloques.length === 1
-                    ? "1 bloque"
-                    : `${a.bloques.length} bloques`}{" "}
-                  en que se necesitan ayudantes.{" "}
+                  {a.origen === "sistema" ? (
+                    <>
+                      Para completar la asignación faltan ayudantes. Si marcas{" "}
+                      {a.bloques.length === 1
+                        ? "este bloque"
+                        : `cualquiera de estos ${a.bloques.length} bloques`}
+                      , se cubre un cupo más.{" "}
+                    </>
+                  ) : (
+                    <>
+                      El encargado te pide revisar{" "}
+                      {a.bloques.length === 1
+                        ? "1 bloque"
+                        : `${a.bloques.length} bloques`}{" "}
+                      en que se necesitan ayudantes.{" "}
+                    </>
+                  )}
                   <span className="text-muted-foreground">{a.fecha}</span>
                 </p>
                 <Button
@@ -275,7 +297,9 @@ export function EditorDisponibilidad({
       {abierto && (
         <Aviso tipo="aviso" className="flex items-center justify-between gap-3">
           <span>
-            Los bloques que pidió el encargado están destacados con un contorno.
+            {abierto.origen === "sistema"
+              ? "Los bloques que ayudan a completar la asignación están destacados con un contorno."
+              : "Los bloques que pidió el encargado están destacados con un contorno."}
           </span>
           <button
             type="button"

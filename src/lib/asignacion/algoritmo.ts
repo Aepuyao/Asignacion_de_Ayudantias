@@ -224,6 +224,28 @@ export function proponerSoluciones(
   return new Modelo(entrada).proponer(opciones);
 }
 
+/** Bloques que se le piden a una persona para completar la asignación. */
+export interface AvisoCompletar {
+  idSeleccion: string;
+  /** Bloques con horarios que no marcó, ordenados por día y hora. */
+  bloques: string[];
+}
+
+/**
+ * Avisos para completar la asignación (T24): a cada persona, los bloques que
+ * no marcó y que, si los marca, cubren un cupo más sin que nadie pierda
+ * ayudantías (por sí misma o cediendo su lugar a otra, en cadena). Se calcula
+ * sobre la asignación incremental a partir de `previas`. Vacío si la
+ * asignación está completa. `excluidos` son, por persona, los horarios de
+ * los que el encargado la sacó: no se le piden.
+ */
+export function avisosParaCompletar(
+  entrada: EntradaAsignacion,
+  excluidos: ReadonlyMap<string, Iterable<string>> = new Map(),
+): AvisoCompletar[] {
+  return new Modelo(entrada).avisosParaCompletar(excluidos);
+}
+
 type Intervalo = Pick<HorarioEntrada, "dia" | "horaInicio" | "horaTermino">;
 
 /** Dos horarios chocan si son el mismo día y sus intervalos se cruzan. */
@@ -671,6 +693,49 @@ class Modelo {
       if (bloques.length > 0) personas.push({ idSeleccion: sel.id, bloques });
     });
     return personas;
+  }
+
+  // -------------------------------------------------------------------------
+  // Avisos para completar la asignación
+  // -------------------------------------------------------------------------
+
+  avisosParaCompletar(
+    excluidosPor: ReadonlyMap<string, Iterable<string>>,
+  ): AvisoCompletar[] {
+    if (this.resultado().sinCubrir.length === 0) return [];
+    const red = this.red;
+    // Todo camino de aumento termina en un horario con cupos libres: basta
+    // con llegar al destino.
+    const desdeOrigen = red.alcanzar(this.origen, [this.destino]);
+    const haciaDestino = red.alcanzarInverso(this.destino, [this.origen]);
+    const avisos: AvisoCompletar[] = [];
+    this.selecciones.forEach((sel, s) => {
+      const nodo = this.nodoSeleccion[s];
+      if (nodo < 0) return;
+      const excluidos = new Set(excluidosPor.get(sel.id) ?? []);
+      const alcanzada = desdeOrigen[nodo] !== -1;
+      const bloques: string[] = [];
+      for (const b of this.bloquesSinMarcar(s)) {
+        const horarios = b.horarios.filter(
+          (i) => !excluidos.has(this.horarios[i].id),
+        );
+        if (horarios.length === 0) continue;
+        const chocan = horarios.some((i) =>
+          this.nodoGrupo[s].has(this.grupoDe[i]),
+        );
+        const sirve = !chocan
+          ? alcanzada &&
+            horarios.some((i) => haciaDestino[this.nodoHorario[i]] === 1)
+          : // Choca con algo que ya marcó: se prueba en la red.
+            this.temporal(() => {
+              for (const i of horarios) this.conectar(s, i);
+              return red.alcanzar(this.origen, [])[this.destino] !== -1;
+            });
+        if (sirve) bloques.push(b.id);
+      }
+      if (bloques.length > 0) avisos.push({ idSeleccion: sel.id, bloques });
+    });
+    return avisos;
   }
 
   // -------------------------------------------------------------------------
