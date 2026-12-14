@@ -140,15 +140,17 @@ El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashbo
 
 Funciones disponibles para la aplicación:
 
-| Función                                          | Qué hace                                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------------------ |
-| `unirse_asignacion(codigo)`                      | Une al usuario a una asignación con su código                            |
-| `copiar_planilla(id_planilla, nombre?)`          | Copia una planilla y sus bloques como planilla propia                    |
-| `marcar_bloques(id_asignacion, bloques, marcar)` | Marca o desmarca bloques completos en la disponibilidad del usuario      |
-| `guardar_asignacion(id_asignacion, resultados)`  | Reemplaza los resultados automáticos y registra la fecha de generación   |
-| `agregar_ayudante(id_horario, id_seleccion)`     | Agrega a una persona a un horario como ajuste manual                     |
-| `quitar_ayudante(id_horario, id_seleccion)`      | Quita a una persona de un horario y evita que vuelva al regenerar        |
-| `resumen_bloques(id_asignacion)`                 | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron |
+| Función                                                | Qué hace                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `unirse_asignacion(codigo)`                            | Une al usuario a una asignación con su código                            |
+| `copiar_planilla(id_planilla, nombre?)`                | Copia una planilla y sus bloques como planilla propia                    |
+| `marcar_bloques(id_asignacion, bloques, marcar)`       | Marca o desmarca bloques completos en la disponibilidad del usuario      |
+| `guardar_asignacion(id_asignacion, resultados)`        | Reemplaza los resultados automáticos y registra la fecha de generación   |
+| `agregar_ayudante(id_horario, id_seleccion)`           | Agrega a una persona a un horario como ajuste manual                     |
+| `quitar_ayudante(id_horario, id_seleccion)`            | Quita a una persona de un horario y evita que vuelva al regenerar        |
+| `resumen_bloques(id_asignacion)`                       | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron |
+| `entrada_en_linea(id_asignacion)`                      | Datos (solo ids) para recalcular la asignación en línea                  |
+| `guardar_en_linea(id_asignacion, version, resultados)` | Guarda la asignación en línea si nadie guardó entremedio y es válida     |
 
 ## Integración continua y despliegue
 

@@ -438,6 +438,21 @@ describe("bloquesQueAyudan", () => {
     expect(r).toEqual(["MIE", "VIE"]);
   });
 
+  it("no propone horarios de los que el encargado sacó a la persona", () => {
+    const hs = [...horarios, { ...horario("mie-2", 3, 1), idBloque: "MIE" }];
+    const entrada = { horarios: hs, selecciones: [seleccion("ana", [], 1)] };
+    expect(bloquesQueAyudan(entrada, "ana", ["lun", "mie"])).toEqual([
+      "MAR",
+      "MIE",
+      "VIE",
+    ]);
+    expect(bloquesQueAyudan(entrada, "ana", ["mie", "mie-2"])).toEqual([
+      "LUN",
+      "MAR",
+      "VIE",
+    ]);
+  });
+
   it("coincide con la búsqueda exhaustiva en 300 casos chicos", () => {
     for (let semilla = 1; semilla <= 300; semilla++) {
       const { horarios, selecciones } = casoChico(semilla, 4, 3);

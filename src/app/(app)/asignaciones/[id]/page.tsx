@@ -55,6 +55,14 @@ async function Contenido({
               guarda al instante. Puedes recibir hasta{" "}
               {max === 1 ? "1 ayudantía" : `${max} ayudantías`}. Encargado:{" "}
               {asignacion.encargado.nombre || asignacion.encargado.email}.
+              {disponibilidad.plazo && (
+                <>
+                  {" "}
+                  <strong className="text-foreground">
+                    Plazo para marcar: {fechaHora(disponibilidad.plazo)}.
+                  </strong>
+                </>
+              )}
             </>
           }
         />
@@ -62,7 +70,7 @@ async function Contenido({
           <Aviso tipo="aviso" className="mb-6">
             <strong>El encargado ya generó la asignación.</strong> Puedes seguir
             cambiando tus bloques: el encargado verá que cambiaste tu
-            disponibilidad y decidirá si vuelve a generarla.{" "}
+            disponibilidad.{" "}
             <Link
               href={`/asignaciones/${asignacion.id}/resultados`}
               className="text-primary font-semibold underline-offset-4 hover:underline"
@@ -77,6 +85,13 @@ async function Contenido({
           marcados={disponibilidad.marcados}
           resumenPorBloque={disponibilidad.resumenPorBloque}
           elegidos={disponibilidad.elegidos}
+          estado={disponibilidad.estado}
+          avisos={disponibilidad.avisos.map((a) => ({
+            id: a.id,
+            bloques: a.bloques,
+            fecha: fechaHora(a.creadoEn),
+            leido: a.leido,
+          }))}
         />
       </>
     );

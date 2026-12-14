@@ -3,13 +3,15 @@
 import { refresh } from "next/cache";
 import { obtenerUsuario } from "@/lib/auth/usuario";
 import { esUuid } from "@/lib/asignaciones/validacion";
+import { recalcularEnLinea } from "@/lib/disponibilidad/en-linea";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { leerHorario, type ErroresHorario } from "./validacion";
 
 /*
  * Solo el encargado puede crear, editar o borrar horarios: lo exige RLS.
  * El trigger horario_bloque_valido revisa que el bloque sea de la planilla
- * de la asignación.
+ * de la asignación. Después de cada cambio se recalcula la asignación en
+ * línea (T21).
  */
 
 export interface EstadoHorario {
@@ -50,6 +52,7 @@ export async function crearHorario(
   });
   if (error) return { valores: valores(formulario), mensaje: ERROR_GENERAL };
 
+  await recalcularEnLinea(idAsignacion);
   refresh();
   return { ok: true };
 }
@@ -71,10 +74,11 @@ export async function editarHorario(
     .from("horario")
     .update({ etiqueta: datos.etiqueta, cant_ayudantes: datos.cantAyudantes })
     .eq("id_horario", id)
-    .select("id_horario");
+    .select("id_asignacion");
   if (error || data.length === 0)
     return { valores: valores(formulario), mensaje: ERROR_GENERAL };
 
+  await recalcularEnLinea(data[0].id_asignacion as string);
   refresh();
   return { ok: true };
 }
@@ -85,11 +89,13 @@ export async function eliminarHorario(formulario: FormData): Promise<void> {
   if (!esUuid(id)) return;
 
   const supabase = await crearClienteServidor();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("horario")
     .delete()
-    .eq("id_horario", id);
+    .eq("id_horario", id)
+    .select("id_asignacion");
   if (error) throw new Error("No se pudo eliminar el horario");
 
+  if (data.length > 0) await recalcularEnLinea(data[0].id_asignacion as string);
   refresh();
 }

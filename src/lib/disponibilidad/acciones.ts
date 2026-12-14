@@ -3,20 +3,31 @@
 import { refresh } from "next/cache";
 import { obtenerUsuario } from "@/lib/auth/usuario";
 import { esUuid } from "@/lib/asignaciones/validacion";
+import type { EstadoPostulante } from "@/lib/asignacion/en-linea";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { recalcularEnLinea } from "./en-linea";
 import { MAXIMO_AYUDANTIAS } from "./limites";
 
 export type ResultadoGuardado = { ok: true } | { ok: false; error: string };
 
+export type ResultadoMarcar =
+  | {
+      ok: true;
+      /** Estado tras recalcular; null si no se pudo recalcular. */
+      estado: EstadoPostulante | null;
+    }
+  | { ok: false; error: string };
+
 /**
- * Marca o desmarca bloques completos de la disponibilidad del usuario. La
- * función marcar_bloques revisa que participe en la asignación.
+ * Marca o desmarca bloques completos de la disponibilidad del usuario y
+ * recalcula la asignación en línea (T21). La función marcar_bloques revisa
+ * que participe en la asignación.
  */
 export async function marcarBloques(
   idAsignacion: string,
   bloques: string[],
   marcar: boolean,
-): Promise<ResultadoGuardado> {
+): Promise<ResultadoMarcar> {
   await obtenerUsuario();
   if (
     !esUuid(idAsignacion) ||
@@ -39,6 +50,23 @@ export async function marcarBloques(
         ? "Ya no participas en esta asignación."
         : "No se pudo guardar el último cambio. Inténtalo de nuevo.",
     };
+  return { ok: true, estado: await recalcularEnLinea(idAsignacion) };
+}
+
+/** El participante abre un aviso del encargado: queda leído. */
+export async function marcarAvisoLeido(
+  idAviso: string,
+): Promise<ResultadoGuardado> {
+  await obtenerUsuario();
+  if (!esUuid(idAviso)) return { ok: false, error: "Aviso no válido." };
+
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase
+    .from("aviso")
+    .update({ leido_en: new Date().toISOString() })
+    .eq("id_aviso", idAviso)
+    .is("leido_en", null);
+  if (error) return { ok: false, error: "No se pudo marcar el aviso." };
   return { ok: true };
 }
 
@@ -61,10 +89,11 @@ export async function cambiarMaximo(
     .from("seleccion")
     .update({ cant_ayudantias: cantidad })
     .eq("id_seleccion", idSeleccion)
-    .select("id_seleccion");
+    .select("id_asignacion");
   if (error || data.length === 0)
     return { ok: false, error: "No se pudo guardar el máximo." };
 
+  await recalcularEnLinea(data[0].id_asignacion as string);
   refresh();
   return { ok: true };
 }

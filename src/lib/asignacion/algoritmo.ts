@@ -201,12 +201,15 @@ export function asignarIncremental(
  *
  * Solo considera bloques con horarios en que la persona no tiene ninguno
  * marcado; quien llama debe descartar los bloques que ya marcó sin horario.
+ * `excluidos` son horarios que la persona no puede recibir aunque los marque
+ * (las quitas manuales del encargado).
  */
 export function bloquesQueAyudan(
   entrada: EntradaAsignacion,
   idSeleccion: string,
+  excluidos: Iterable<string> = [],
 ): string[] {
-  return new Modelo(entrada).bloquesQueAyudan(idSeleccion);
+  return new Modelo(entrada).bloquesQueAyudan(idSeleccion, new Set(excluidos));
 }
 
 /**
@@ -445,7 +448,10 @@ class Modelo {
   // Bloques que ayudan a una persona
   // -------------------------------------------------------------------------
 
-  bloquesQueAyudan(idSeleccion: string): string[] {
+  bloquesQueAyudan(
+    idSeleccion: string,
+    excluidos: ReadonlySet<string> = new Set(),
+  ): string[] {
     const s = this.indiceSeleccion.get(idSeleccion);
     if (s === undefined || this.nodoSeleccion[s] < 0) return [];
     const recibidas = this.niveles[s].reduce(
@@ -456,10 +462,14 @@ class Modelo {
 
     const ayudan: string[] = [];
     for (const bloque of this.bloquesSinMarcar(s)) {
+      const horarios = bloque.horarios.filter(
+        (i) => !excluidos.has(this.horarios[i].id),
+      );
+      if (horarios.length === 0) continue;
       // Un camino desde la persona hasta el destino, sin pasar por el origen,
       // le da una ayudantía más sin quitarle ninguna a nadie.
       const sirve = this.temporal(() => {
-        for (const i of bloque.horarios) this.conectar(s, i);
+        for (const i of horarios) this.conectar(s, i);
         const llegada = this.red.alcanzar(this.nodoSeleccion[s], [this.origen]);
         return llegada[this.destino] !== -1;
       });
