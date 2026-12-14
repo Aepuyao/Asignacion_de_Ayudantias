@@ -3,7 +3,8 @@
 --
 -- Cuentas (contraseña: ayudantias123):
 --   encargada@ejemplo.cl  encargada de la asignación de ejemplo
---   ayudante1@ejemplo.cl  participante con 2 horarios marcados
+--   ayudante1@ejemplo.cl  participante con 2 horarios marcados y un bloque
+--                         sin horario propuesto (viernes 09:00)
 --   ayudante2@ejemplo.cl  participante con 3 horarios marcados
 
 -- Cuentas de Auth. El trigger al_crear_cuenta crea las filas de usuario.
@@ -86,6 +87,25 @@ values
   ('dddddddd-0000-0000-0000-000000000002', 'cccccccc-0000-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000001'),
   ('dddddddd-0000-0000-0000-000000000002', 'cccccccc-0000-0000-0000-000000000003', 'bbbbbbbb-0000-0000-0000-000000000001'),
   ('dddddddd-0000-0000-0000-000000000002', 'cccccccc-0000-0000-0000-000000000004', 'bbbbbbbb-0000-0000-0000-000000000001');
+
+-- Los mismos bloques en seleccion_bloque, más uno sin horario (viernes a las
+-- 09:00) que el primer ayudante propone por si se necesita.
+insert into public.seleccion_bloque (id_seleccion, id_bloque, id_asignacion)
+select distinct sh.id_seleccion, h.id_bloque, sh.id_asignacion
+from public.seleccion_horario sh
+join public.horario h on h.id_horario = sh.id_horario
+where sh.id_asignacion = 'bbbbbbbb-0000-0000-0000-000000000001';
+
+insert into public.seleccion_bloque (id_seleccion, id_bloque, id_asignacion)
+select 'dddddddd-0000-0000-0000-000000000001', b.id_bloque, 'bbbbbbbb-0000-0000-0000-000000000001'
+from public.bloque b
+where b.id_planilla = 'aaaaaaaa-0000-0000-0000-000000000001'
+  and b.dia = 5
+  and b.hora_inicio = '09:00';
+
+-- Plazo para registrar disponibilidad: una semana desde que se cargan los datos.
+update public.asignacion set plazo = now() + interval '7 days'
+where id_asignacion = 'bbbbbbbb-0000-0000-0000-000000000001';
 
 -- Ambos ayudantes ya respondieron.
 update public.seleccion set disponibilidad_en = now()
