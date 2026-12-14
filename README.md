@@ -56,13 +56,13 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 
 - El participante marca en la grilla los bloques en que puede hacer ayudantía; marcar un bloque lo deja disponible para todos sus horarios. Cada cambio se guarda al instante y, si falla, se deshace con un aviso.
 - Cada bloque muestra sus cupos y cuántos participantes lo marcaron (por ejemplo, "2 cupos · 3 postulantes"). Después de generar, los bloques en que el participante quedó dicen "Elegido" y se destacan con un contorno.
-- Los bloques sin horarios aparecen atenuados y no se pueden marcar. Si el encargado agrega un horario a un bloque ya marcado, quienes lo marcaron quedan disponibles también para el horario nuevo.
+- También se pueden marcar bloques sin horario (con borde punteado): le dicen al encargado que la persona podría hacer ayudantía ahí si se necesita. Si el encargado agrega un horario a un bloque ya marcado, quienes lo marcaron quedan disponibles para el horario nuevo.
 - En _Postulantes_, el encargado ve cuántos participantes respondieron, cuántos bloques marcó cada uno y cuándo, y define el máximo de ayudantías de cada participante (de 1 a 6).
 
 ### Generar la asignación (T13)
 
-- En la pestaña _Horarios_, el encargado genera la asignación con un clic: se ejecuta el algoritmo de flujo máximo de costo mínimo con los horarios, la disponibilidad y el máximo de ayudantías de cada participante, y el resultado se guarda.
-- Solo el encargado puede generarla. Volver a generar pide confirmación, recalcula los cupos automáticos y mantiene los ajustes manuales, que el algoritmo recibe como asignaciones fijas.
+- En la pestaña _Resultados_, el encargado genera la asignación con un clic. Desde ese momento los participantes ven sus horarios. Mientras tanto, la asignación ya se va armando sola (ver _Asignación en línea_).
+- Solo el encargado puede generarla. Volver a generar pide confirmación, recalcula a partir de la asignación actual (nadie pierde lo que tenía) y mantiene los ajustes manuales, que el algoritmo recibe como asignaciones fijas.
 - El panel muestra los cupos cubiertos, cuándo se generó y avisa si algún participante cambió su disponibilidad después.
 
 ### Resultados (T14)
@@ -76,6 +76,35 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - En _Resultados_, cada horario tiene un botón **Ajustar** que abre un diálogo para quitar a quienes quedaron o agregar a otros participantes. Lo agregado queda marcado como manual y se mantiene al regenerar.
 - Quien se quita no vuelve a ese horario al regenerar, salvo que el encargado lo agregue de nuevo.
 - Al agregar se advierten los conflictos: tope con otro horario, horario no marcado como disponible, máximo de ayudantías alcanzado, persona quitada antes o cupos ya completos. Son solo avisos; lo único que se impide es poner a alguien en dos horarios del mismo bloque.
+
+### Asignación en línea (T20–T22)
+
+- La asignación se recalcula sola cada vez que alguien marca o desmarca un bloque, y cada vez que el encargado cambia horarios, cupos, máximos o ajustes. **Gana quien llega primero:** nadie pierde una ayudantía que ya tenía; a lo más se le cambia de horario dentro de lo que marcó para hacerle espacio a otra persona.
+- La cobertura siempre es la máxima posible y la carga se reparte entre los ayudantes. El algoritmo es un flujo máximo sobre una red por niveles, resuelto con Dinic; la explicación está en la wiki ([Algoritmo de Asignación](https://github.com/Aepuyao/Asignacion_de_Ayudantias/wiki/Algoritmo-de-Asignacion)).
+- Si dos personas guardan a la vez, la base de datos rechaza el cálculo viejo (versión de los resultados) y se repite con los datos nuevos.
+
+### Vista del postulante (T21)
+
+- Mientras marca su disponibilidad, el participante ve cuántas ayudantías se le pueden asignar ("Te podemos asignar 1 de 2 ayudantías"), sin decirle todavía en qué horarios.
+- Si no alcanza para todas, se destacan en verde los bloques que le darían una más, incluidos los que funcionan porque otra persona se cambia de horario. También se destacan los bloques con horarios a los que les faltan ayudantes.
+- Nunca se le bloquea: solo se le explica qué puede hacer.
+- Los avisos aparecen en un panel con contador de nuevos. Al abrir uno, se destacan con contorno los bloques que pide y queda leído.
+
+### Avisos automáticos (T24)
+
+- El sistema intenta completar la asignación sin el encargado. Cuando los participantes que ya marcaron algo suman el **70% de los cupos totales** (contando el máximo de ayudantías de cada uno) y todavía faltan cupos, avisa por sí solo a quienes pueden ayudar.
+- Cada aviso pide bloques que, si la persona marca cualquiera de ellos, cubren un cupo más sin que nadie pierda ayudantías. Eso incluye a quienes ya tienen horario y tendrían que cambiarse para dejarle el suyo a otra persona.
+- Cada persona tiene a lo más un aviso del sistema. Se actualiza si cambian los bloques pedidos y desaparece cuando ya no hace falta: cupo cubierto o bloque marcado. Por ahora los avisos son solo dentro de la aplicación, sin correo.
+
+### Reporte para completar la asignación (T25, T26)
+
+- En _Resultados_, el encargado genera a pedido un reporte con tres secciones:
+  1. **Diagnóstico:** horarios sin cubrir, con cuántos faltan y por qué, y ayudantes con menos ayudantías que su máximo, indicando quiénes no han marcado disponibilidad.
+  2. **Planes con horarios predefinidos:** hasta 3 planes distintos que trasladan cupos entre los horarios del encargado.
+  3. **Planes con horarios propuestos por los ayudantes:** hasta 3 planes que crean horarios en bloques sin horario que marcaron los ayudantes, y hasta 3 mixtos que combinan ambos.
+- Cada plan traslada a la vez todos los cupos que puede y muestra los traslados, quiénes se mueven y la cobertura que logra. Si no alcanza para todo, indica cuántos cupos quedan sin cubrir. Ningún plan quita ayudantías ni asigna a alguien fuera de su disponibilidad.
+- **Aplicar este plan** hace todos los traslados en una sola operación y recalcula la asignación. Si algo cambió desde que se generó el reporte, no se aplica nada y se pide generarlo de nuevo.
+- El reporte también muestra cuántos avisos del sistema hay vigentes. Si la asignación está completa, lo indica y no muestra planes.
 
 ## Herramientas
 
@@ -122,7 +151,7 @@ Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
 ## Base de datos
 
-El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_bloque` (disponibilidad por bloque), `seleccion_horario`, `resultado`, `exclusion` (quitas manuales) y `aviso` (pedidos de disponibilidad).
+El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_bloque` (disponibilidad por bloque), `seleccion_horario`, `resultado`, `exclusion` (quitas manuales) y `aviso` (pedidos de disponibilidad, del encargado o del sistema).
 
 La planilla predefinida **USM** (id `00000000-0000-4000-8000-000000000001`) trae los bloques de lunes a viernes, de 1-2 a 15-16, sin el bloque 7-8 los martes y jueves.
 
@@ -140,22 +169,23 @@ El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashbo
 
 Funciones disponibles para la aplicación:
 
-| Función                                                           | Qué hace                                                                                  |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `unirse_asignacion(codigo)`                                       | Une al usuario a una asignación con su código                                             |
-| `copiar_planilla(id_planilla, nombre?)`                           | Copia una planilla y sus bloques como planilla propia                                     |
-| `marcar_bloques(id_asignacion, bloques, marcar)`                  | Marca o desmarca bloques completos en la disponibilidad del usuario                       |
-| `guardar_asignacion(id_asignacion, resultados)`                   | Reemplaza los resultados automáticos desde cero (la aplicación ya usa `guardar_en_linea`) |
-| `agregar_ayudante(id_horario, id_seleccion)`                      | Agrega a una persona a un horario como ajuste manual                                      |
-| `quitar_ayudante(id_horario, id_seleccion)`                       | Quita a una persona de un horario y evita que vuelva al regenerar                         |
-| `resumen_bloques(id_asignacion)`                                  | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron                  |
-| `entrada_en_linea(id_asignacion)`                                 | Datos (solo ids) para recalcular la asignación en línea                                   |
-| `guardar_en_linea(id_asignacion, version, resultados)`            | Guarda la asignación en línea si nadie guardó entremedio y es válida                      |
-| `traspasar_cupo(desde, hacia)`                                    | Pasa un cupo de un horario a otro (propuestas, T23)                                       |
-| `traspasar_a_bloque(desde, id_bloque)`                            | Crea un horario de un cupo en un bloque propuesto y resta uno al original                 |
-| `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)`       | Asigna a una persona a un horario que no marcó, como ajuste manual                        |
-| `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos y, si se pide, cambia el plazo                                                |
-| `bajar_cupo(id_horario)`                                          | Quita un cupo a un horario                                                                |
+| Función                                                           | Qué hace                                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `unirse_asignacion(codigo)`                                       | Une al usuario a una asignación con su código                                                           |
+| `copiar_planilla(id_planilla, nombre?)`                           | Copia una planilla y sus bloques como planilla propia                                                   |
+| `marcar_bloques(id_asignacion, bloques, marcar)`                  | Marca o desmarca bloques completos en la disponibilidad del usuario                                     |
+| `guardar_asignacion(id_asignacion, resultados)`                   | Reemplaza los resultados automáticos desde cero (la aplicación ya usa `guardar_en_linea`)               |
+| `agregar_ayudante(id_horario, id_seleccion)`                      | Agrega a una persona a un horario como ajuste manual                                                    |
+| `quitar_ayudante(id_horario, id_seleccion)`                       | Quita a una persona de un horario y evita que vuelva al regenerar                                       |
+| `resumen_bloques(id_asignacion)`                                  | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron                                |
+| `entrada_en_linea(id_asignacion)`                                 | Datos (solo ids) para recalcular la asignación en línea                                                 |
+| `guardar_en_linea(id_asignacion, version, resultados, avisos)`    | Guarda la asignación en línea, si nadie guardó entremedio y es válida, junto con los avisos del sistema |
+| `aplicar_plan(id_asignacion, traslados)`                          | Aplica un plan completo del reporte en una sola transacción (T26)                                       |
+| `traspasar_cupo(desde, hacia)`                                    | Pasa un cupo de un horario a otro (T23; la usa `aplicar_plan`)                                          |
+| `traspasar_a_bloque(desde, id_bloque)`                            | Crea un horario de un cupo en un bloque propuesto y resta uno al original (la usa `aplicar_plan`)       |
+| `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)`       | Asigna a una persona a un horario que no marcó, como ajuste manual (T23; la aplicación ya no la usa)    |
+| `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos del encargado y, si se pide, cambia el plazo (T23; la aplicación ya no la usa)              |
+| `bajar_cupo(id_horario)`                                          | Quita un cupo a un horario (T23; la aplicación ya no la usa)                                            |
 
 ## Integración continua y despliegue
 
