@@ -140,17 +140,22 @@ El id del proyecto aparece en la URL del panel de Supabase (`supabase.com/dashbo
 
 Funciones disponibles para la aplicación:
 
-| Función                                                | Qué hace                                                                 |
-| ------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `unirse_asignacion(codigo)`                            | Une al usuario a una asignación con su código                            |
-| `copiar_planilla(id_planilla, nombre?)`                | Copia una planilla y sus bloques como planilla propia                    |
-| `marcar_bloques(id_asignacion, bloques, marcar)`       | Marca o desmarca bloques completos en la disponibilidad del usuario      |
-| `guardar_asignacion(id_asignacion, resultados)`        | Reemplaza los resultados automáticos y registra la fecha de generación   |
-| `agregar_ayudante(id_horario, id_seleccion)`           | Agrega a una persona a un horario como ajuste manual                     |
-| `quitar_ayudante(id_horario, id_seleccion)`            | Quita a una persona de un horario y evita que vuelva al regenerar        |
-| `resumen_bloques(id_asignacion)`                       | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron |
-| `entrada_en_linea(id_asignacion)`                      | Datos (solo ids) para recalcular la asignación en línea                  |
-| `guardar_en_linea(id_asignacion, version, resultados)` | Guarda la asignación en línea si nadie guardó entremedio y es válida     |
+| Función                                                           | Qué hace                                                                                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `unirse_asignacion(codigo)`                                       | Une al usuario a una asignación con su código                                             |
+| `copiar_planilla(id_planilla, nombre?)`                           | Copia una planilla y sus bloques como planilla propia                                     |
+| `marcar_bloques(id_asignacion, bloques, marcar)`                  | Marca o desmarca bloques completos en la disponibilidad del usuario                       |
+| `guardar_asignacion(id_asignacion, resultados)`                   | Reemplaza los resultados automáticos desde cero (la aplicación ya usa `guardar_en_linea`) |
+| `agregar_ayudante(id_horario, id_seleccion)`                      | Agrega a una persona a un horario como ajuste manual                                      |
+| `quitar_ayudante(id_horario, id_seleccion)`                       | Quita a una persona de un horario y evita que vuelva al regenerar                         |
+| `resumen_bloques(id_asignacion)`                                  | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron                  |
+| `entrada_en_linea(id_asignacion)`                                 | Datos (solo ids) para recalcular la asignación en línea                                   |
+| `guardar_en_linea(id_asignacion, version, resultados)`            | Guarda la asignación en línea si nadie guardó entremedio y es válida                      |
+| `traspasar_cupo(desde, hacia)`                                    | Pasa un cupo de un horario a otro (propuestas, T23)                                       |
+| `traspasar_a_bloque(desde, id_bloque)`                            | Crea un horario de un cupo en un bloque propuesto y resta uno al original                 |
+| `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)`       | Asigna a una persona a un horario que no marcó, como ajuste manual                        |
+| `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos y, si se pide, cambia el plazo                                                |
+| `bajar_cupo(id_horario)`                                          | Quita un cupo a un horario                                                                |
 
 ## Integración continua y despliegue
 

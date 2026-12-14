@@ -12,7 +12,8 @@ type Cliente = Awaited<ReturnType<typeof crearClienteServidor>>;
 /** Veces que se repite el cálculo si otra persona guardó entremedio. */
 const INTENTOS = 4;
 
-async function leer(
+/** Datos de entrada_en_linea, para el postulante o el encargado. */
+export async function leer(
   supabase: Cliente,
   idAsignacion: string,
 ): Promise<EntradaEnLinea> {
@@ -38,11 +39,12 @@ export async function consultarEnLinea(
 /**
  * Vuelve a calcular la asignación automática y la guarda (T21). Si otra
  * persona guardó entre la lectura y el guardado, se repite con los datos
- * nuevos. Devuelve el estado de quien llama, o null si no se pudo guardar.
+ * nuevos. Devuelve si se guardó y el estado de quien llama (null si no es
+ * participante o no se guardó).
  */
 export async function recalcularEnLinea(
   idAsignacion: string,
-): Promise<EstadoPostulante | null> {
+): Promise<{ guardado: boolean; estado: EstadoPostulante | null }> {
   const supabase = await crearClienteServidor();
   for (let intento = 0; intento < INTENTOS; intento++) {
     const datos = await leer(supabase, idAsignacion);
@@ -57,8 +59,9 @@ export async function recalcularEnLinea(
     });
     // Un rechazo por validez también puede venir de un cambio de otra persona
     // que aún no recalcula (por ejemplo, desmarcó un bloque): se reintenta.
-    if (!error && data === true) return calculo.estado;
+    if (!error && data === true)
+      return { guardado: true, estado: calculo.estado };
     if (error && !error.message.includes("Resultado no válido")) break;
   }
-  return null;
+  return { guardado: false, estado: null };
 }

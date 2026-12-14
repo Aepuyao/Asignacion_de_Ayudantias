@@ -13,9 +13,10 @@ import {
   type OpcionAjuste,
 } from "@/components/asignacion/ajustar-horario";
 import { PanelGenerar } from "@/components/asignacion/panel-generar";
-import { Aviso } from "@/components/aviso";
+import { ReportePropuestas } from "@/components/asignacion/reporte-propuestas";
 import { buttonVariants } from "@/components/ui/button";
 import {
+  listarBloques,
   obtenerAsignacion,
   type DetalleAsignacion,
 } from "@/lib/asignaciones/datos";
@@ -25,7 +26,7 @@ import {
   type Conflicto,
   type HorarioAjuste,
 } from "@/lib/ajustes/conflictos";
-import { fechaHora } from "@/lib/fechas";
+import { fechaHora, paraCampoFecha } from "@/lib/fechas";
 import { obtenerEstadoGeneracion } from "@/lib/generacion/datos";
 import { NOMBRE_DIA, rangoHoras } from "@/lib/grilla";
 import {
@@ -34,6 +35,8 @@ import {
   type CargaAyudante,
   type HorarioResultado,
 } from "@/lib/resultados/datos";
+import { obtenerReporte } from "@/lib/propuestas/datos";
+import { armarVista } from "@/lib/propuestas/vista";
 import { INICIO } from "@/lib/rutas";
 
 export const metadata: Metadata = { title: "Resultados · Ayudantías" };
@@ -92,15 +95,18 @@ async function ResultadosEncargado({
 }: {
   asignacion: DetalleAsignacion;
 }) {
-  const [{ horarios, carga, exclusiones }, estado] = await Promise.all([
-    listarResultados(asignacion.id),
-    obtenerEstadoGeneracion(asignacion.id),
-  ]);
-  const sinCubrir = horarios.filter((h) => h.asignados.length < h.cupos);
-  const faltan = sinCubrir.reduce(
-    (s, h) => s + h.cupos - h.asignados.length,
-    0,
-  );
+  const [{ horarios, carga, exclusiones }, estado, reporte, bloques] =
+    await Promise.all([
+      listarResultados(asignacion.id),
+      obtenerEstadoGeneracion(asignacion.id),
+      obtenerReporte(asignacion.id),
+      listarBloques(asignacion.idPlanilla),
+    ]);
+  const vista = armarVista(reporte, {
+    horarios: new Map(horarios.map((h) => [h.id, h])),
+    bloques: new Map(bloques.map((b) => [b.id, { ...b, etiqueta: null }])),
+    personas: new Map(carga.map((c) => [c.idSeleccion, nombreDe(c)])),
+  });
 
   return (
     <>
@@ -112,28 +118,28 @@ async function ResultadosEncargado({
         hayHorarios={horarios.length > 0}
       />
 
-      {!asignacion.generadaEn ? (
+      {horarios.length === 0 ? (
         <div className="bg-card text-muted-foreground rounded-xl border border-dashed p-8 text-center">
-          Todavía no generas la asignación. Cuando lo hagas, aquí verás quién
-          quedó en cada horario.
+          Todavía no hay horarios. Cuando los agregues, aquí verás cómo se arma
+          la asignación mientras los participantes marcan su disponibilidad.
         </div>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section className="flex min-w-0 flex-col gap-4">
-            <h2 className="text-lg font-bold">Resultado por horario</h2>
-            {sinCubrir.length > 0 ? (
-              <Aviso tipo="aviso">
-                <strong>
-                  {sinCubrir.length === 1
-                    ? "Un horario quedó sin cubrir"
-                    : `${sinCubrir.length} horarios quedaron sin cubrir`}
-                </strong>{" "}
-                ({plural(faltan, "cupo libre", "cupos libres")}). Están
-                destacados en la tabla.
-              </Aviso>
-            ) : (
-              <Aviso tipo="exito">Todos los cupos quedaron cubiertos.</Aviso>
-            )}
+          <section className="flex min-w-0 flex-col gap-6">
+            <ReportePropuestas
+              idAsignacion={asignacion.id}
+              reporte={vista}
+              plazo={asignacion.plazo ? paraCampoFecha(asignacion.plazo) : ""}
+            />
+            <h2 className="text-lg font-bold">
+              Resultado por horario
+              {!asignacion.generadaEn && (
+                <span className="text-muted-foreground block text-sm font-normal">
+                  Tentativo: los participantes lo verán cuando generes la
+                  asignación.
+                </span>
+              )}
+            </h2>
             <TablaResultados
               horarios={horarios}
               carga={carga}
