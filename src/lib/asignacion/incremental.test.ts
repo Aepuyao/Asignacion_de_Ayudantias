@@ -46,6 +46,11 @@ function seleccion(
   return { id, horarios, cantAyudantias };
 }
 
+/** Ordena ids de bloque "día-minuto de inicio" por día y hora. */
+const ordenBloque = (a: string, b: string) =>
+  Number(a.split("-")[0]) - Number(b.split("-")[0]) ||
+  Number(a.split("-")[1]) - Number(b.split("-")[1]);
+
 /** Bloque (por defecto, "día-minuto de inicio") de un horario. */
 const bloqueDe = (h: HorarioEntrada) =>
   `${h.dia}-${Number(h.horaInicio.slice(0, 2)) * 60 + Number(h.horaInicio.slice(3, 5))}`;
@@ -479,11 +484,7 @@ describe("bloquesQueAyudan", () => {
           return existeMejoraPara(horarios, con, antes, s.id);
         });
         expect(r, `semilla ${semilla}, ${s.id}`).toEqual(
-          esperado.sort(
-            (a, b) =>
-              Number(a.split("-")[0]) - Number(b.split("-")[0]) ||
-              Number(a.split("-")[1]) - Number(b.split("-")[1]),
-          ),
+          esperado.sort(ordenBloque),
         );
       }
     }
@@ -495,10 +496,6 @@ describe("bloquesQueAyudan", () => {
 // ---------------------------------------------------------------------------
 
 describe("avisosParaCompletar", () => {
-  const ordenBloque = (a: string, b: string) =>
-    Number(a.split("-")[0]) - Number(b.split("-")[0]) ||
-    Number(a.split("-")[1]) - Number(b.split("-")[1]);
-
   it("no avisa si la asignación está completa", () => {
     const horarios = [horario("lun", 1, 0)];
     const selecciones = [seleccion("ana", ["lun"]), seleccion("beto", [])];

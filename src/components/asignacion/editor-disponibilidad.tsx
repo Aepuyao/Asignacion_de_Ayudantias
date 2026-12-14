@@ -90,6 +90,19 @@ export function EditorDisponibilidad({
   const seleccionar = useCallback(
     (ids: string[], marcar: boolean) => {
       aplicar(ids, marcar);
+      // Un aviso del sistema se oculta al marcar uno de sus bloques: también
+      // deja de estar abierto, para que no vuelva destacado si se desmarca.
+      if (marcar)
+        setAvisoAbierto((id) =>
+          avisosIniciales.some(
+            (a) =>
+              a.id === id &&
+              a.origen === "sistema" &&
+              a.bloques.some((b) => ids.includes(b)),
+          )
+            ? null
+            : id,
+        );
       setError(null);
       setGuardado("guardando");
       setCambios((n) => n + 1);
@@ -114,7 +127,7 @@ export function EditorDisponibilidad({
           setGuardado((g) => (g === "error" ? g : "listo"));
       });
     },
-    [aplicar, idAsignacion],
+    [aplicar, avisosIniciales, idAsignacion],
   );
 
   // Basta con marcar uno de los bloques de un aviso del sistema: desde ahí

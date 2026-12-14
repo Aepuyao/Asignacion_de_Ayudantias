@@ -186,7 +186,8 @@ describe("calcularEnLinea", () => {
     // anterior, como en la aplicación. Se mide el último cálculo completo.
     let semilla = 42;
     const azar = () => {
-      semilla = (semilla * 1103515245 + 12345) % 2 ** 31;
+      // En 32 bits, para no perder precisión al multiplicar.
+      semilla = (Math.imul(semilla, 1103515245) + 12345) & 0x7fffffff;
       return semilla / 2 ** 31;
     };
     const horarios: EntradaEnLinea["horarios"] = [];
