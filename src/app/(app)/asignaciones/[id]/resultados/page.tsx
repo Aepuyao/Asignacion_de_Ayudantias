@@ -104,6 +104,9 @@ async function ResultadosEncargado({
     ]);
   const vista = armarVista(reporte, {
     horarios: new Map(horarios.map((h) => [h.id, h])),
+    // En una Franja, `etiqueta` es la del horario ("Paralelo 1"). Los bloques
+    // propuestos no tienen horario, así que se nombran solo por día y hora,
+    // igual que los horarios del reporte (que tampoco muestran el bloque).
     bloques: new Map(bloques.map((b) => [b.id, { ...b, etiqueta: null }])),
     personas: new Map(carga.map((c) => [c.idSeleccion, nombreDe(c)])),
   });

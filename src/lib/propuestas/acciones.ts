@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { obtenerUsuario } from "@/lib/auth/usuario";
 import { esUuid } from "@/lib/asignaciones/validacion";
 import { recalcularEnLinea } from "@/lib/disponibilidad/en-linea";
+import { desdeCampoFecha } from "@/lib/fechas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 /** Lo necesario para aplicar una propuesta del reporte. */
@@ -18,8 +19,11 @@ export type AccionPropuesta =
   | { tipo: "bajarCupo"; idHorario: string };
 
 export interface OpcionesAplicar {
-  /** Solo para avisar: cambiar el plazo (null lo quita). */
-  plazo?: { valor: string | null };
+  /**
+   * Solo para avisar: cambiar el plazo. `valor` es el texto del campo
+   * datetime-local ("2026-12-20T23:59") en hora de Chile; vacío lo quita.
+   */
+  plazo?: { valor: string };
 }
 
 export type ResultadoAplicar = { ok: true } | { ok: false; error: string };
@@ -61,13 +65,13 @@ export async function aplicarPropuesta(
   opciones: OpcionesAplicar = {},
 ): Promise<ResultadoAplicar> {
   await obtenerUsuario();
-  const plazo = opciones.plazo?.valor;
-  if (
-    !esUuid(idAsignacion) ||
-    !valida(accion) ||
-    (plazo != null && Number.isNaN(Date.parse(plazo)))
-  )
+  // Se convierte aquí y no en el navegador, para no depender de su zona.
+  const textoPlazo = opciones.plazo?.valor ?? "";
+  const plazo = textoPlazo ? desdeCampoFecha(textoPlazo) : null;
+  if (!esUuid(idAsignacion) || !valida(accion))
     return { ok: false, error: "Propuesta no válida." };
+  if (textoPlazo !== "" && plazo === null)
+    return { ok: false, error: "La fecha del plazo no es válida." };
 
   const supabase = await crearClienteServidor();
   const { error } = await (() => {
@@ -95,7 +99,7 @@ export async function aplicarPropuesta(
             bloques: p.bloques,
           })),
           p_cambiar_plazo: opciones.plazo !== undefined,
-          p_plazo: plazo ?? null,
+          p_plazo: plazo,
         });
       case "bajarCupo":
         return supabase.rpc("bajar_cupo", { p_horario: accion.idHorario });
@@ -111,6 +115,8 @@ export async function aplicarPropuesta(
           : "No se pudo aplicar la propuesta. Inténtalo de nuevo.",
     };
 
+  // El cambio ya quedó guardado: recalcularEnLinea no lanza, y si no puede
+  // recalcular, lo hará el próximo cambio.
   await recalcularEnLinea(idAsignacion);
   refresh();
   return { ok: true };

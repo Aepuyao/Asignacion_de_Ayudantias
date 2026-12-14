@@ -31,3 +31,37 @@ export function paraCampoFecha(iso: string): string {
   );
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
+
+/** Minutos que la hora de Chile va adelante de UTC en ese instante. */
+function desfaseChile(instante: number): number {
+  const p = Object.fromEntries(
+    PARTES.formatToParts(new Date(instante)).map((x) => [x.type, x.value]),
+  );
+  const comoUtc = Date.UTC(
+    Number(p.year),
+    Number(p.month) - 1,
+    Number(p.day),
+    Number(p.hour),
+    Number(p.minute),
+  );
+  return Math.round((comoUtc - instante) / 60_000);
+}
+
+/**
+ * Inverso de paraCampoFecha: "2026-12-20T23:59" leído en hora de Chile, sin
+ * importar la zona del navegador ni del servidor. Null si no es válido.
+ */
+export function desdeCampoFecha(valor: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(valor);
+  if (!m) return null;
+  const [anio, mes, dia, hora, minuto] = m.slice(1).map(Number);
+  const local = Date.UTC(anio, mes - 1, dia, hora, minuto);
+  if (Number.isNaN(local)) return null;
+  // El desfase depende del instante (horario de verano): se ajusta dos veces.
+  let instante = local - desfaseChile(local) * 60_000;
+  instante = local - desfaseChile(instante) * 60_000;
+  const fecha = new Date(instante);
+  return paraCampoFecha(fecha.toISOString()) === valor
+    ? fecha.toISOString()
+    : null;
+}

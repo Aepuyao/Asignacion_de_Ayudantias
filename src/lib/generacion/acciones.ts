@@ -25,24 +25,39 @@ export async function generarAsignacion(
     return { error: "Solo el encargado puede generar la asignación." };
 
   const supabase = await crearClienteServidor();
-  const { count } = await supabase
+  const horarios = await supabase
     .from("horario")
     .select("id_horario", { count: "exact", head: true })
     .eq("id_asignacion", asignacion.id);
-  if (!count) return { error: "Agrega al menos un horario antes de generar." };
+  if (horarios.error)
+    return {
+      error: "No se pudieron revisar los horarios. Inténtalo de nuevo.",
+    };
+  if (!horarios.count)
+    return { error: "Agrega al menos un horario antes de generar." };
 
-  const { guardado } = await recalcularEnLinea(asignacion.id).catch(() => ({
-    guardado: false,
-  }));
+  // recalcularEnLinea no lanza: registra la causa en el servidor.
+  const { guardado } = await recalcularEnLinea(asignacion.id);
   if (!guardado)
-    return { error: "No se pudo generar la asignación. Inténtalo de nuevo." };
+    return {
+      error:
+        "No se pudo recalcular la asignación. No se publicó nada; inténtalo de nuevo.",
+    };
+
+  // La asignación en línea ya quedó al día (lo mismo pasa con cada cambio de
+  // disponibilidad); generar solo la publica a los participantes.
   const { data, error } = await supabase
     .from("asignacion")
     .update({ generada_en: new Date().toISOString() })
     .eq("id_asignacion", asignacion.id)
     .select("id_asignacion");
-  if (error || data.length === 0)
-    return { error: "No se pudo generar la asignación. Inténtalo de nuevo." };
+  if (error || data.length === 0) {
+    refresh();
+    return {
+      error:
+        "La asignación se recalculó, pero no se pudo publicar a los participantes. Inténtalo de nuevo.",
+    };
+  }
 
   refresh();
   return { ok: true };

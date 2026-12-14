@@ -41,8 +41,23 @@ export async function consultarEnLinea(
  * persona guardó entre la lectura y el guardado, se repite con los datos
  * nuevos. Devuelve si se guardó y el estado de quien llama (null si no es
  * participante o no se guardó).
+ *
+ * Nunca lanza: se llama después de un cambio que ya quedó guardado, y ese
+ * cambio no debe informarse como fallido. Si no se pudo recalcular, el
+ * próximo cambio lo hará; la causa queda en el registro del servidor.
  */
 export async function recalcularEnLinea(
+  idAsignacion: string,
+): Promise<{ guardado: boolean; estado: EstadoPostulante | null }> {
+  try {
+    return await intentarRecalcular(idAsignacion);
+  } catch (e) {
+    console.error("No se pudo recalcular la asignación en línea", e);
+    return { guardado: false, estado: null };
+  }
+}
+
+async function intentarRecalcular(
   idAsignacion: string,
 ): Promise<{ guardado: boolean; estado: EstadoPostulante | null }> {
   const supabase = await crearClienteServidor();
@@ -61,7 +76,10 @@ export async function recalcularEnLinea(
     // que aún no recalcula (por ejemplo, desmarcó un bloque): se reintenta.
     if (!error && data === true)
       return { guardado: true, estado: calculo.estado };
-    if (error && !error.message.includes("Resultado no válido")) break;
+    if (error && !error.message.includes("Resultado no válido")) {
+      console.error("guardar_en_linea rechazó el recálculo", error.message);
+      break;
+    }
   }
   return { guardado: false, estado: null };
 }

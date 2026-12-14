@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -59,6 +60,7 @@ export function PanelGenerar({
   );
 
   const generada = estado.generadaEn !== null;
+  const faltan = estado.cuposTotales - estado.cuposCubiertos;
 
   return (
     <section className="bg-card mb-6 flex flex-col gap-4 rounded-xl border p-5">
@@ -129,6 +131,27 @@ export function PanelGenerar({
           después de generar. La asignación ya considera esos cambios sin
           quitarle ayudantías a nadie.
         </Aviso>
+      )}
+      {faltan > 0 && (
+        <p className="text-muted-foreground text-sm">
+          {faltan === 1
+            ? "Queda 1 cupo sin cubrir."
+            : `Quedan ${faltan} cupos sin cubrir.`}{" "}
+          {irAResultados ? (
+            <>
+              En{" "}
+              <Link
+                href={`/asignaciones/${idAsignacion}/resultados`}
+                className="text-primary font-semibold underline-offset-4 hover:underline"
+              >
+                Resultados
+              </Link>{" "}
+              tienes propuestas para completarla.
+            </>
+          ) : (
+            "Más abajo tienes propuestas para completarla."
+          )}
+        </p>
       )}
       {resultado.error && <Aviso>{resultado.error}</Aviso>}
 

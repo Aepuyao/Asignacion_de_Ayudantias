@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { Aviso } from "@/components/aviso";
 import {
   AlertDialog,
@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import {
   aplicarPropuesta,
   type OpcionesAplicar,
+  type ResultadoAplicar,
 } from "@/lib/propuestas/acciones";
 import type {
   PropuestaVista,
@@ -42,10 +43,18 @@ const ETIQUETA: Record<PropuestaVista["tipo"], string> = {
   bajarCupo: "Bajar cupo",
 };
 
+/** Aplica una propuesta; mientras corre, ninguna otra se puede aplicar. */
+type Aplicar = (
+  p: PropuestaVista,
+  opciones: OpcionesAplicar | undefined,
+  alTerminar: (r: ResultadoAplicar) => void,
+) => void;
+
 /**
  * Reporte para completar la asignación (T23): una tarjeta por horario sin
  * cubrir, con su diagnóstico y las propuestas verificadas. Se aplica una por
- * vez; después la página se recalcula.
+ * vez en todo el reporte (cada propuesta supone la asignación actual);
+ * después la página se recalcula.
  */
 export function ReportePropuestas({
   idAsignacion,
@@ -57,6 +66,28 @@ export function ReportePropuestas({
   /** Plazo actual en formato de datetime-local, o "" si no hay. */
   plazo: string;
 }) {
+  const [ocupado, iniciar] = useTransition();
+  const [enCurso, setEnCurso] = useState<string | null>(null);
+  // `ocupado` cambia recién en el próximo render; esto frena un doble clic.
+  const enVuelo = useRef(false);
+
+  const aplicar: Aplicar = (p, opciones, alTerminar) => {
+    if (enVuelo.current) return;
+    enVuelo.current = true;
+    setEnCurso(p.clave);
+    iniciar(async () => {
+      const r = await aplicarPropuesta(idAsignacion, p.accion, opciones).catch(
+        (): ResultadoAplicar => ({
+          ok: false,
+          error: "No se pudo aplicar. Revisa tu conexión.",
+        }),
+      );
+      enVuelo.current = false;
+      setEnCurso(null);
+      alTerminar(r);
+    });
+  };
+
   if (reporte.completo) return <Aviso tipo="exito">{reporte.resumen}</Aviso>;
 
   return (
@@ -71,9 +102,11 @@ export function ReportePropuestas({
         {reporte.tarjetas.map((t) => (
           <Tarjeta
             key={t.idHorario}
-            idAsignacion={idAsignacion}
             tarjeta={t}
             plazo={plazo}
+            ocupado={ocupado}
+            enCurso={enCurso}
+            aplicar={aplicar}
           />
         ))}
       </ul>
@@ -82,18 +115,21 @@ export function ReportePropuestas({
 }
 
 function Tarjeta({
-  idAsignacion,
   tarjeta,
   plazo,
+  ocupado,
+  enCurso,
+  aplicar: aplicarEnReporte,
 }: {
-  idAsignacion: string;
   tarjeta: TarjetaVista;
   plazo: string;
+  /** Hay una propuesta aplicándose, en esta tarjeta o en otra. */
+  ocupado: boolean;
+  enCurso: string | null;
+  aplicar: Aplicar;
 }) {
   const [todas, setTodas] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendiente, iniciar] = useTransition();
-  const [enCurso, setEnCurso] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<PropuestaVista | null>(null);
   const [avisar, setAvisar] = useState<PropuestaVista | null>(null);
   const idTitulo = useId();
@@ -105,12 +141,7 @@ function Tarjeta({
 
   function aplicar(p: PropuestaVista, opciones?: OpcionesAplicar) {
     setError(null);
-    setEnCurso(p.clave);
-    iniciar(async () => {
-      const r = await aplicarPropuesta(idAsignacion, p.accion, opciones).catch(
-        () => ({ ok: false, error: "No se pudo aplicar. Revisa tu conexión." }),
-      );
-      setEnCurso(null);
+    aplicarEnReporte(p, opciones, (r) => {
       if (!r.ok) setError(r.error);
       else {
         setConfirmar(null);
@@ -168,7 +199,7 @@ function Tarjeta({
             <Button
               type="button"
               variant={p.tipo === "bajarCupo" ? "outline" : "default"}
-              disabled={pendiente}
+              disabled={ocupado}
               onClick={() => elegir(p)}
               className="h-10 shrink-0 px-4"
             >
@@ -216,20 +247,23 @@ function Tarjeta({
             </AlertDialogCancel>
             <Button
               type="button"
-              disabled={pendiente}
+              disabled={ocupado}
               onClick={() => confirmar && aplicar(confirmar)}
               className="bg-destructive hover:bg-destructive/85 h-11 px-4 text-base text-white"
             >
-              {pendiente ? "Bajando…" : "Bajar cupo"}
+              {ocupado ? "Bajando…" : "Bajar cupo"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Se monta de nuevo en cada apertura: parte sin marcar y con el plazo
+          actual, aunque otra tarjeta lo haya cambiado. */}
       <DialogoAvisar
+        key={avisar?.clave ?? "cerrado"}
         propuesta={avisar}
         plazo={plazo}
-        pendiente={pendiente}
+        pendiente={ocupado}
         error={error}
         onCerrar={() => setAvisar(null)}
         onAvisar={(p, opciones) => aplicar(p, opciones)}
@@ -260,12 +294,7 @@ function DialogoAvisar({
   return (
     <Dialog
       open={propuesta !== null}
-      onOpenChange={(abierto) => {
-        if (abierto) return;
-        onCerrar();
-        setCambiar(false);
-        setValor(plazo);
-      }}
+      onOpenChange={(abierto) => !abierto && onCerrar()}
     >
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
@@ -287,13 +316,8 @@ function DialogoAvisar({
             if (!propuesta) return;
             onAvisar(
               propuesta,
-              cambiar
-                ? {
-                    plazo: {
-                      valor: valor ? new Date(valor).toISOString() : null,
-                    },
-                  }
-                : {},
+              // El servidor lee la fecha en hora de Chile.
+              cambiar ? { plazo: { valor } } : {},
             );
           }}
         >
