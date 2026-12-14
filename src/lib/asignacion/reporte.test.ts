@@ -45,65 +45,11 @@ const horarios = [
 ];
 
 describe("armarReporte", () => {
-  it("sin cupos libres no hay tarjetas", () => {
+  it("si la asignación está completa, no trae planes", () => {
     const r = armarReporte(
       entrada({
         horarios: horarios.slice(1, 2),
         selecciones: [{ id: "ana", cantAyudantias: 1, horarios: ["mar"] }],
-      }),
-    );
-    expect(r.cuposCubiertos).toBe(1);
-    expect(r.cuposTotales).toBe(1);
-    expect(r.tarjetas).toEqual([]);
-  });
-
-  it("diagnostica y propone para cada horario sin cubrir", () => {
-    const r = armarReporte(
-      entrada({
-        horarios,
-        selecciones: [
-          { id: "ana", cantAyudantias: 1, horarios: ["lun"] },
-          { id: "beto", cantAyudantias: 1, horarios: ["mar"] },
-          { id: "caro", cantAyudantias: 2, horarios: ["mar"] },
-        ],
-      }),
-    );
-    expect(r.cuposCubiertos).toBe(2);
-    // Beto o Caro toma mar: en ambos casos faltan 2 ayudantías por asignar.
-    expect(r.conCapacidad.ayudantias).toBe(2);
-    const lun = r.tarjetas.find((t) => t.idHorario === "lun")!;
-    expect(lun).toMatchObject({ cupos: 2, faltan: 1, marcaron: 1, aqui: 1 });
-    const vie = r.tarjetas.find((t) => t.idHorario === "vie")!;
-    expect(vie).toMatchObject({ cupos: 1, faltan: 1, marcaron: 0, aqui: 0 });
-    // Hay gente con capacidad libre en mar: se puede traspasar el cupo ahí.
-    expect(lun.propuestas.map((p) => p.tipo)).toContain("traspasar");
-    expect(lun.propuestas.at(-1)?.tipo).toBe("bajarCupo");
-  });
-
-  it("no propone volver a poner a alguien donde el encargado lo sacó", () => {
-    const datos = entrada({
-      horarios: horarios.slice(2),
-      selecciones: [{ id: "ana", cantAyudantias: 1, horarios: [] }],
-    });
-    const sin = armarReporte(datos);
-    expect(
-      sin.tarjetas[0].propuestas.some(
-        (p) => p.tipo === "fueraDeDisponibilidad" && p.idSeleccion === "ana",
-      ),
-    ).toBe(true);
-    const con = armarReporte(datos, { exclusiones: new Set(["ana|vie"]) });
-    expect(
-      con.tarjetas[0].propuestas.some(
-        (p) => p.tipo === "fueraDeDisponibilidad",
-      ),
-    ).toBe(false);
-  });
-
-  it("usa los bloques propuestos por postulantes", () => {
-    const r = armarReporte(
-      entrada({
-        horarios: horarios.slice(2),
-        selecciones: [{ id: "ana", cantAyudantias: 1, horarios: [] }],
       }),
       {
         bloquesPropuestos: [
@@ -115,8 +61,76 @@ describe("armarReporte", () => {
         ],
       },
     );
-    expect(r.tarjetas[0].propuestas).toContainEqual(
-      expect.objectContaining({ tipo: "bloquePropuesto", idBloque: "JUE" }),
+    expect(r.cuposCubiertos).toBe(1);
+    expect(r.cuposTotales).toBe(1);
+    expect(r.sinCubrir).toEqual([]);
+    expect(r.incompletos).toEqual([]);
+    expect([...r.predefinidos, ...r.propuestos, ...r.mixtos]).toEqual([]);
+  });
+
+  it("diagnostica los horarios sin cubrir y a los ayudantes incompletos", () => {
+    const r = armarReporte(
+      entrada({
+        horarios,
+        selecciones: [
+          { id: "ana", cantAyudantias: 1, horarios: ["lun"] },
+          { id: "beto", cantAyudantias: 1, horarios: ["mar"] },
+          { id: "caro", cantAyudantias: 2, horarios: ["mar"] },
+          { id: "dani", cantAyudantias: 1, horarios: [] },
+        ],
+        // Beto llegó primero a mar.
+        previas: [{ idSeleccion: "beto", idHorario: "mar" }],
+        registradas: ["ana", "beto", "caro"],
+      }),
+      { avisosVigentes: 2 },
     );
+    expect(r.cuposCubiertos).toBe(2);
+    const lun = r.sinCubrir.find((t) => t.idHorario === "lun")!;
+    expect(lun).toMatchObject({ cupos: 2, faltan: 1, marcaron: 1, aqui: 1 });
+    const vie = r.sinCubrir.find((t) => t.idHorario === "vie")!;
+    expect(vie).toMatchObject({ cupos: 1, faltan: 1, marcaron: 0, aqui: 0 });
+    // Primero quienes no tienen ninguna, de más a menos que les falta.
+    expect(r.incompletos).toEqual([
+      { idSeleccion: "caro", recibidas: 0, maximo: 2, registrada: true },
+      { idSeleccion: "dani", recibidas: 0, maximo: 1, registrada: false },
+    ]);
+    expect(r.avisosVigentes).toBe(2);
+  });
+
+  it("trae planes de los tres tipos, que parten de la asignación actual", () => {
+    // Ana está en lun; caro marcó lun y el bloque JUE. Vie no tiene a nadie.
+    const r = armarReporte(
+      entrada({
+        horarios: [horarios[0], horarios[2]].map((h) => ({
+          ...h,
+          cantAyudantes: 1,
+        })),
+        selecciones: [
+          { id: "ana", cantAyudantias: 1, horarios: ["lun"] },
+          { id: "caro", cantAyudantias: 1, horarios: ["lun"] },
+          { id: "dani", cantAyudantias: 1, horarios: ["lun"] },
+        ],
+        previas: [{ idSeleccion: "ana", idHorario: "lun" }],
+      }),
+      {
+        bloquesPropuestos: [
+          {
+            idBloque: "JUE",
+            ...franja(4, "08:15", "09:25"),
+            selecciones: ["caro"],
+          },
+        ],
+      },
+    );
+    // Sin cupo en vie que nadie marcó: va a lun (predefinido) o a JUE.
+    expect(r.predefinidos[0]?.traslados).toEqual([
+      { desde: "vie", hacia: { idHorario: "lun" }, cupos: 1 },
+    ]);
+    expect(r.propuestos[0]?.traslados).toEqual([
+      { desde: "vie", hacia: { idBloque: "JUE" }, cupos: 1 },
+    ]);
+    expect(r.predefinidos.every((p) => p.faltan === 0)).toBe(true);
+    // Hay un solo cupo que trasladar: no hay plan mixto.
+    expect(r.mixtos).toEqual([]);
   });
 });

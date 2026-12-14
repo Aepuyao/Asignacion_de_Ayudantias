@@ -44,6 +44,56 @@ function horario(
   };
 }
 
+/**
+ * Lo que hacen aplicar_plan y heredar_disponibilidad en la base de datos:
+ * mueve los cupos y crea un horario por bloque propuesto, disponible para
+ * quienes lo marcaron. Las previas se mantienen.
+ */
+function aplicarTraslados(
+  entrada: EntradaAsignacion,
+  bloques: readonly BloquePropuesto[],
+  plan: PlanCompleto,
+): EntradaAsignacion {
+  const horarios = entrada.horarios.map((h) => ({ ...h }));
+  const selecciones = entrada.selecciones.map((s) => ({
+    ...s,
+    horarios: [...s.horarios],
+  }));
+  for (const t of plan.traslados) {
+    horarios.find((h) => h.id === t.desde)!.cantAyudantes -= t.cupos;
+    if ("idHorario" in t.hacia) {
+      const id = t.hacia.idHorario;
+      horarios.find((h) => h.id === id)!.cantAyudantes += t.cupos;
+      continue;
+    }
+    const id = `nuevo-${t.hacia.idBloque}`;
+    const existente = horarios.find((h) => h.id === id);
+    if (existente) {
+      existente.cantAyudantes += t.cupos;
+      continue;
+    }
+    const b = bloques.find(
+      (x) => x.idBloque === (t.hacia as { idBloque: string }).idBloque,
+    )!;
+    horarios.push({
+      id,
+      idBloque: b.idBloque,
+      dia: b.dia,
+      horaInicio: b.horaInicio,
+      horaTermino: b.horaTermino,
+      cantAyudantes: t.cupos,
+    });
+    for (const s of selecciones)
+      if (b.selecciones.includes(s.id)) s.horarios.push(id);
+  }
+  return {
+    ...entrada,
+    horarios,
+    selecciones,
+    previas: asignarIncremental(entrada).asignaciones,
+  };
+}
+
 function propuesto(
   dia: number,
   bloque: number,
@@ -402,6 +452,12 @@ describe("planesCompletos", () => {
             esperado,
           );
           verificarPlan(entrada, bloques, plan);
+          // Aplicar sus traslados y recalcular en línea logra lo prometido.
+          expect(
+            asignarIncremental(aplicarTraslados(entrada, bloques, plan))
+              .cuposCubiertos,
+            `caso ${caso}, ${tipo}, aplicado`,
+          ).toBe(plan.cobertura.cuposCubiertos);
         }
         conPlanes++;
       }
