@@ -1,6 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -59,8 +60,7 @@ export function PanelGenerar({
   );
 
   const generada = estado.generadaEn !== null;
-  const completo =
-    estado.cuposTotales > 0 && estado.cuposCubiertos === estado.cuposTotales;
+  const faltan = estado.cuposTotales - estado.cuposCubiertos;
 
   return (
     <section className="bg-card mb-6 flex flex-col gap-4 rounded-xl border p-5">
@@ -82,10 +82,15 @@ export function PanelGenerar({
             </>
           ) : (
             <>
-              <p className="font-semibold">Asignación sin generar</p>
+              <p className="font-semibold">
+                Asignación sin generar
+                {estado.cuposTotales > 0 &&
+                  ` · ${estado.cuposCubiertos} de ${estado.cuposTotales} cupos cubiertos`}
+              </p>
               <p className="text-muted-foreground text-sm">
-                Cuando los participantes marquen su disponibilidad, genera la
-                asignación. Podrás volver a generarla después.
+                La asignación se arma sola mientras los participantes marcan su
+                disponibilidad. Cuando estés conforme, genérala: los
+                participantes verán sus horarios.
               </p>
             </>
           )}
@@ -123,14 +128,29 @@ export function PanelGenerar({
           {estado.cambiosDespues === 1
             ? "1 participante cambió su disponibilidad"
             : `${estado.cambiosDespues} participantes cambiaron su disponibilidad`}{" "}
-          después de generar. Vuelve a generar si quieres considerar esos
-          cambios.
+          después de generar. La asignación ya considera esos cambios sin
+          quitarle ayudantías a nadie.
         </Aviso>
       )}
-      {generada && !completo && estado.cambiosDespues === 0 && (
+      {faltan > 0 && (
         <p className="text-muted-foreground text-sm">
-          Quedaron cupos sin cubrir: faltan postulantes disponibles en esos
-          bloques o con máximo de ayudantías suficiente.
+          {faltan === 1
+            ? "Queda 1 cupo sin cubrir."
+            : `Quedan ${faltan} cupos sin cubrir.`}{" "}
+          {irAResultados ? (
+            <>
+              En{" "}
+              <Link
+                href={`/asignaciones/${idAsignacion}/resultados`}
+                className="text-primary font-semibold underline-offset-4 hover:underline"
+              >
+                Resultados
+              </Link>{" "}
+              tienes propuestas para completarla.
+            </>
+          ) : (
+            "Más abajo tienes propuestas para completarla."
+          )}
         </p>
       )}
       {resultado.error && <Aviso>{resultado.error}</Aviso>}
@@ -146,9 +166,8 @@ export function PanelGenerar({
               <AlertDialogDescription render={<div />} className="text-base">
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-left">
                   <li>
-                    {estado.automaticos > 0
-                      ? `Los ${plural(estado.automaticos, "cupo asignado", "cupos asignados")} automáticamente se recalculan.`
-                      : "Se recalculan los cupos automáticos."}
+                    Se recalcula a partir de la asignación actual: nadie pierde
+                    las ayudantías que ya tiene.
                   </li>
                   <li>Los cupos que ajustaste a mano se mantienen.</li>
                   <li>Los participantes verán el resultado nuevo.</li>

@@ -50,7 +50,7 @@ export async function marcarBloques(
         ? "Ya no participas en esta asignación."
         : "No se pudo guardar el último cambio. Inténtalo de nuevo.",
     };
-  return { ok: true, estado: await recalcularEnLinea(idAsignacion) };
+  return { ok: true, estado: (await recalcularEnLinea(idAsignacion)).estado };
 }
 
 /** El participante abre un aviso del encargado: queda leído. */

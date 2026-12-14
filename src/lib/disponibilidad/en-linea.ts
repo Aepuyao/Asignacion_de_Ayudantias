@@ -12,7 +12,8 @@ type Cliente = Awaited<ReturnType<typeof crearClienteServidor>>;
 /** Veces que se repite el cálculo si otra persona guardó entremedio. */
 const INTENTOS = 4;
 
-async function leer(
+/** Datos de entrada_en_linea, para el postulante o el encargado. */
+export async function leer(
   supabase: Cliente,
   idAsignacion: string,
 ): Promise<EntradaEnLinea> {
@@ -38,11 +39,27 @@ export async function consultarEnLinea(
 /**
  * Vuelve a calcular la asignación automática y la guarda (T21). Si otra
  * persona guardó entre la lectura y el guardado, se repite con los datos
- * nuevos. Devuelve el estado de quien llama, o null si no se pudo guardar.
+ * nuevos. Devuelve si se guardó y el estado de quien llama (null si no es
+ * participante o no se guardó).
+ *
+ * Nunca lanza: se llama después de un cambio que ya quedó guardado, y ese
+ * cambio no debe informarse como fallido. Si no se pudo recalcular, el
+ * próximo cambio lo hará; la causa queda en el registro del servidor.
  */
 export async function recalcularEnLinea(
   idAsignacion: string,
-): Promise<EstadoPostulante | null> {
+): Promise<{ guardado: boolean; estado: EstadoPostulante | null }> {
+  try {
+    return await intentarRecalcular(idAsignacion);
+  } catch (e) {
+    console.error("No se pudo recalcular la asignación en línea", e);
+    return { guardado: false, estado: null };
+  }
+}
+
+async function intentarRecalcular(
+  idAsignacion: string,
+): Promise<{ guardado: boolean; estado: EstadoPostulante | null }> {
   const supabase = await crearClienteServidor();
   for (let intento = 0; intento < INTENTOS; intento++) {
     const datos = await leer(supabase, idAsignacion);
@@ -57,8 +74,12 @@ export async function recalcularEnLinea(
     });
     // Un rechazo por validez también puede venir de un cambio de otra persona
     // que aún no recalcula (por ejemplo, desmarcó un bloque): se reintenta.
-    if (!error && data === true) return calculo.estado;
-    if (error && !error.message.includes("Resultado no válido")) break;
+    if (!error && data === true)
+      return { guardado: true, estado: calculo.estado };
+    if (error && !error.message.includes("Resultado no válido")) {
+      console.error("guardar_en_linea rechazó el recálculo", error.message);
+      break;
+    }
   }
-  return null;
+  return { guardado: false, estado: null };
 }

@@ -24,6 +24,8 @@ export interface ResumenAsignacion {
   participantes: number | null;
   /** Fecha de la última generación, o null si no se ha generado. */
   generadaEn: string | null;
+  /** Plazo para marcar disponibilidad, si el encargado lo fijó. */
+  plazo: string | null;
 }
 
 export interface DetalleAsignacion extends ResumenAsignacion {
@@ -55,6 +57,7 @@ interface FilaAsignacion {
   id_usuario: string;
   id_planilla: string;
   generada_en: string | null;
+  plazo: string | null;
   usuario: Persona | null;
   planilla: { nombre: string } | null;
   seleccion: { count: number }[];
@@ -62,7 +65,7 @@ interface FilaAsignacion {
 }
 
 const COLUMNAS =
-  "id_asignacion, nombre, codigo, id_usuario, id_planilla, generada_en, usuario!asignacion_id_usuario_fkey(nombre, email), planilla(nombre), seleccion(count), horario(count)";
+  "id_asignacion, nombre, codigo, id_usuario, id_planilla, generada_en, plazo, usuario!asignacion_id_usuario_fkey(nombre, email), planilla(nombre), seleccion(count), horario(count)";
 
 function aResumen(fila: FilaAsignacion, idUsuario: string): DetalleAsignacion {
   const rol: Rol = fila.id_usuario === idUsuario ? "encargado" : "participante";
@@ -74,6 +77,7 @@ function aResumen(fila: FilaAsignacion, idUsuario: string): DetalleAsignacion {
     encargado: fila.usuario ?? { nombre: "", email: "" },
     participantes: rol === "encargado" ? (fila.seleccion[0]?.count ?? 0) : null,
     generadaEn: fila.generada_en,
+    plazo: fila.plazo,
     idPlanilla: fila.id_planilla,
     planilla: fila.planilla?.nombre ?? "",
     tieneHorarios: (fila.horario[0]?.count ?? 0) > 0,
