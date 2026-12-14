@@ -91,6 +91,7 @@ async function Contenido({
             bloques: a.bloques,
             fecha: fechaHora(a.creadoEn),
             leido: a.leido,
+            origen: a.origen,
           }))}
         />
       </>

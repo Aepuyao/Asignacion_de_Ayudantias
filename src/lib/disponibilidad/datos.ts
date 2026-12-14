@@ -9,13 +9,14 @@ export interface ResumenBloque {
   postulantes: number;
 }
 
-/** Pedido del encargado de marcar más bloques (T20). */
+/** Pedido de marcar más bloques, del encargado (T20) o del sistema (T24). */
 export interface AvisoPostulante {
   id: string;
-  /** Bloques que el encargado pide revisar. */
+  /** Bloques que se piden revisar. */
   bloques: string[];
   creadoEn: string;
   leido: boolean;
+  origen: "encargado" | "sistema";
 }
 
 export interface MiDisponibilidad {
@@ -31,7 +32,7 @@ export interface MiDisponibilidad {
   generada: boolean;
   /** Plazo para marcar disponibilidad, si el encargado lo fijó. */
   plazo: string | null;
-  /** Avisos del encargado, del más nuevo al más antiguo. */
+  /** Avisos del encargado y del sistema, del más nuevo al más antiguo. */
   avisos: AvisoPostulante[];
   /** Cuántas ayudantías se le pueden asignar y qué bloques le convienen. */
   estado: EstadoPostulante | null;
@@ -74,7 +75,7 @@ export async function obtenerMiDisponibilidad(
       // RLS deja ver solo los avisos propios.
       supabase
         .from("aviso")
-        .select("id_aviso, bloques, creado_en, leido_en")
+        .select("id_aviso, bloques, creado_en, leido_en, origen")
         .eq("id_asignacion", idAsignacion)
         .order("creado_en", { ascending: false }),
       consultarEnLinea(idAsignacion),
@@ -125,6 +126,7 @@ export async function obtenerMiDisponibilidad(
       bloques: a.bloques as string[],
       creadoEn: a.creado_en as string,
       leido: a.leido_en !== null,
+      origen: a.origen === "sistema" ? "sistema" : "encargado",
     })),
     estado,
   };

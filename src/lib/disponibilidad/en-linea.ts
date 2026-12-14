@@ -33,7 +33,7 @@ export async function consultarEnLinea(
   idAsignacion: string,
 ): Promise<EstadoPostulante | null> {
   const supabase = await crearClienteServidor();
-  return calcularEnLinea(await leer(supabase, idAsignacion)).estado;
+  return calcularEnLinea(await leer(supabase, idAsignacion), false).estado;
 }
 
 /**
@@ -70,6 +70,12 @@ async function intentarRecalcular(
       p_resultados: calculo.asignaciones.map((a) => ({
         s: a.idSeleccion,
         h: a.idHorario,
+      })),
+      // Los avisos del sistema (T24) se guardan con el resultado y la misma
+      // versión: un cálculo viejo no pisa los avisos de uno nuevo.
+      p_avisos: calculo.avisos.map((a) => ({
+        s: a.idSeleccion,
+        bloques: a.bloques,
       })),
     });
     // Un rechazo por validez también puede venir de un cambio de otra persona

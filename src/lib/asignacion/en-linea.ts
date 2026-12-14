@@ -1,7 +1,9 @@
 import {
   asignarIncremental,
+  avisosParaCompletar,
   bloquesQueAyudan,
   type Asignacion,
+  type AvisoCompletar,
   type HorarioEntrada,
   type SeleccionEntrada,
 } from "./algoritmo";
@@ -20,6 +22,10 @@ export interface EntradaEnLinea {
   fijas: Asignacion[];
   /** Resultados automáticos guardados. */
   previas: Asignacion[];
+  /** Selecciones que marcaron al menos un bloque (con o sin horario). */
+  registradas: string[];
+  /** Horarios de los que el encargado sacó a cada persona. */
+  excluidos: Map<string, string[]>;
 }
 
 /** Lo que ve el postulante mientras marca su disponibilidad. */
@@ -37,6 +43,11 @@ export interface EstadoPostulante {
 export interface CalculoEnLinea {
   /** Asignación automática completa, para guardar_en_linea. */
   asignaciones: Asignacion[];
+  /**
+   * Avisos del sistema que deben quedar vigentes (T24), para
+   * sincronizar_avisos_sistema: vacío bajo el umbral o si no falta nada.
+   */
+  avisos: AvisoCompletar[];
   /** Estado de quien consulta, o null si no es participante. */
   estado: EstadoPostulante | null;
 }
@@ -58,7 +69,13 @@ interface Json {
     hora_termino: string;
     cupos: number;
   }[];
-  selecciones: { id: string; maximo: number; horarios: string[] }[];
+  selecciones: {
+    id: string;
+    maximo: number;
+    horarios: string[];
+    registrada?: boolean;
+    excluidos?: string[];
+  }[];
   fijas: Par[];
   previas: Par[];
 }
@@ -92,14 +109,47 @@ export function leerEntradaEnLinea(datos: unknown): EntradaEnLinea {
     })),
     fijas: (j.fijas ?? []).map(asignacion),
     previas: (j.previas ?? []).map(asignacion),
+    registradas: j.selecciones.filter((s) => s.registrada).map((s) => s.id),
+    excluidos: new Map(
+      j.selecciones
+        .filter((s) => (s.excluidos ?? []).length > 0)
+        .map((s) => [s.id, s.excluidos!]),
+    ),
   };
+}
+
+/** Porcentaje de los cupos desde el que se avisa (T24). */
+export const UMBRAL_AVISOS = 70;
+
+/**
+ * Si ya se registró buena parte de los ayudantes: la suma de los máximos de
+ * quienes marcaron algo llega al 70% de los cupos totales. Lo mismo revisa
+ * umbral_avisos_alcanzado en la base de datos.
+ */
+export function alcanzaUmbralAvisos(
+  datos: Pick<EntradaEnLinea, "horarios" | "selecciones" | "registradas">,
+): boolean {
+  const cupos = datos.horarios.reduce(
+    (t, h) => t + Math.max(0, Math.floor(h.cantAyudantes)),
+    0,
+  );
+  const registradas = new Set(datos.registradas);
+  const capacidad = datos.selecciones
+    .filter((s) => registradas.has(s.id))
+    .reduce((t, s) => t + Math.max(0, Math.floor(s.cantAyudantias)), 0);
+  // En enteros, como en SQL.
+  return cupos > 0 && capacidad * 100 >= cupos * UMBRAL_AVISOS;
 }
 
 /**
  * Vuelve a calcular la asignación a partir de la guardada (nadie pierde
- * ayudantías) y, si quien consulta participa, su estado.
+ * ayudantías), los avisos del sistema (si `conAvisos`) y, si quien consulta
+ * participa, su estado.
  */
-export function calcularEnLinea(datos: EntradaEnLinea): CalculoEnLinea {
+export function calcularEnLinea(
+  datos: EntradaEnLinea,
+  conAvisos = true,
+): CalculoEnLinea {
   const { horarios, selecciones, fijas, previas, miSeleccion } = datos;
   const resultado = asignarIncremental({
     horarios,
@@ -113,8 +163,17 @@ export function calcularEnLinea(datos: EntradaEnLinea): CalculoEnLinea {
     ...new Set(resultado.sinCubrir.map((f) => bloqueDe.get(f.idHorario)!)),
   ];
 
+  const avisos =
+    conAvisos && resultado.sinCubrir.length > 0 && alcanzaUmbralAvisos(datos)
+      ? avisosParaCompletar(
+          { horarios, selecciones, fijas, previas: resultado.asignaciones },
+          datos.excluidos,
+        )
+      : [];
+
   const mia = selecciones.find((s) => s.id === miSeleccion);
-  if (!mia) return { asignaciones: resultado.asignaciones, estado: null };
+  if (!mia)
+    return { asignaciones: resultado.asignaciones, avisos, estado: null };
 
   const asignables =
     resultado.asignaciones.filter((a) => a.idSeleccion === mia.id).length +
@@ -122,6 +181,7 @@ export function calcularEnLinea(datos: EntradaEnLinea): CalculoEnLinea {
   const maximo = mia.cantAyudantias;
   return {
     asignaciones: resultado.asignaciones,
+    avisos,
     estado: {
       asignables: Math.min(asignables, maximo),
       maximo,

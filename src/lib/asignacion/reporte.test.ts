@@ -17,6 +17,8 @@ function entrada(parcial: Partial<EntradaEnLinea>): EntradaEnLinea {
     selecciones: [],
     fijas: [],
     previas: [],
+    registradas: [],
+    excluidos: new Map(),
     ...parcial,
   };
 }
