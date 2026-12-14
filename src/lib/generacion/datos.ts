@@ -21,14 +21,19 @@ export async function cargarEntrada(
     supabase
       .from("horario")
       .select(
-        "id_horario, cant_ayudantes, bloque(dia, hora_inicio, hora_termino)",
+        "id_horario, cant_ayudantes, bloque(id_bloque, dia, hora_inicio, hora_termino)",
       )
       .eq("id_asignacion", idAsignacion)
       .overrideTypes<
         {
           id_horario: string;
           cant_ayudantes: number;
-          bloque: { dia: number; hora_inicio: string; hora_termino: string };
+          bloque: {
+            id_bloque: string;
+            dia: number;
+            hora_inicio: string;
+            hora_termino: string;
+          };
         }[],
         { merge: false }
       >(),
@@ -69,6 +74,7 @@ export async function cargarEntrada(
   return {
     horarios: horarios.data.map((h) => ({
       id: h.id_horario,
+      idBloque: h.bloque.id_bloque,
       dia: h.bloque.dia,
       horaInicio: h.bloque.hora_inicio,
       horaTermino: h.bloque.hora_termino,
