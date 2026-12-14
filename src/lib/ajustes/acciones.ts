@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { obtenerUsuario } from "@/lib/auth/usuario";
 import { esUuid } from "@/lib/asignaciones/validacion";
+import { recalcularEnLinea } from "@/lib/disponibilidad/en-linea";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type ResultadoAjuste = { ok: true } | { ok: false; error: string };
@@ -32,6 +33,13 @@ async function ajustar(
     return { ok: false, error: "No se pudo guardar el ajuste." };
   }
 
+  // Un cupo que se libera (o se ocupa) cambia la asignación en línea.
+  const { data } = await supabase
+    .from("horario")
+    .select("id_asignacion")
+    .eq("id_horario", idHorario)
+    .maybeSingle();
+  if (data) await recalcularEnLinea(data.id_asignacion as string);
   refresh();
   return { ok: true };
 }

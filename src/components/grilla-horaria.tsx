@@ -17,7 +17,11 @@ import {
   type Posicion,
 } from "@/lib/grilla";
 
-export type TonoCelda = "normal" | "atenuado" | "exito" | "aviso";
+/**
+ * "propuesto": bloque sin horario que igual se puede marcar (el postulante
+ * podría hacer ayudantía ahí si se necesita); se dibuja con borde punteado.
+ */
+export type TonoCelda = "normal" | "atenuado" | "exito" | "aviso" | "propuesto";
 
 export interface EstadoCelda {
   tono?: TonoCelda;
@@ -400,20 +404,25 @@ function Celda<B extends BloqueGrilla>({
     .filter(Boolean)
     .join(", ");
 
+  const propuesto = tono === "propuesto" && !deshabilitada;
   const clases = cn(
     base,
     "flex items-center gap-1.5 text-left font-medium transition-colors",
-    marcado
-      ? "bg-primary text-primary-foreground"
-      : deshabilitada || tono === "atenuado"
-        ? "bg-muted text-muted-foreground"
-        : tono === "exito"
-          ? "bg-primary/15 border-primary/50 border"
-          : tono === "aviso"
-            ? "bg-warning/20 border-warning/70 border"
-            : seleccion
-              ? "bg-card border-primary/70 border-2"
-              : "bg-card border",
+    marcado && propuesto
+      ? "bg-primary/20 border-primary border-2 border-dashed"
+      : marcado
+        ? "bg-primary text-primary-foreground"
+        : propuesto
+          ? "bg-card border-primary/60 text-muted-foreground border-2 border-dashed"
+          : deshabilitada || tono === "atenuado"
+            ? "bg-muted text-muted-foreground"
+            : tono === "exito"
+              ? "bg-primary/15 border-primary/50 border"
+              : tono === "aviso"
+                ? "bg-warning/20 border-warning/70 border"
+                : seleccion
+                  ? "bg-card border-primary/70 border-2"
+                  : "bg-card border",
     resaltada && "ring-foreground ring-offset-card ring-2 ring-offset-2",
   );
 
@@ -440,9 +449,11 @@ function Celda<B extends BloqueGrilla>({
         "focus-visible:outline-ring touch-manipulation focus-visible:outline-3 focus-visible:outline-offset-2",
         deshabilitada
           ? "cursor-not-allowed"
-          : marcado
-            ? "hover:bg-primary/85 cursor-pointer"
-            : "hover:bg-primary/10 cursor-pointer",
+          : marcado && propuesto
+            ? "hover:bg-primary/30 cursor-pointer"
+            : marcado
+              ? "hover:bg-primary/85 cursor-pointer"
+              : "hover:bg-primary/10 cursor-pointer",
       )}
     >
       {seleccion && marcado && (
@@ -461,6 +472,7 @@ export type MuestraLeyenda =
   | "atenuado"
   | "exito"
   | "aviso"
+  | "propuesto"
   | "libre";
 
 /** Leyenda de los estados que usa una pantalla. */
@@ -478,6 +490,7 @@ export function LeyendaGrilla({
     atenuado: "bg-muted",
     exito: "bg-primary/15 border-primary/50 border",
     aviso: "bg-warning/20 border-warning/70 border",
+    propuesto: "border-primary/60 border-2 border-dashed",
     libre: "border-muted-foreground/50 border border-dashed",
   };
   return (

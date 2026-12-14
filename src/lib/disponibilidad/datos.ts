@@ -1,5 +1,7 @@
+import type { EstadoPostulante } from "@/lib/asignacion/en-linea";
 import { obtenerUsuario } from "@/lib/auth/usuario";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { consultarEnLinea } from "./en-linea";
 
 export interface ResumenBloque {
   cupos: number;
@@ -7,8 +9,17 @@ export interface ResumenBloque {
   postulantes: number;
 }
 
+/** Pedido del encargado de marcar más bloques (T20). */
+export interface AvisoPostulante {
+  id: string;
+  /** Bloques que el encargado pide revisar. */
+  bloques: string[];
+  creadoEn: string;
+  leido: boolean;
+}
+
 export interface MiDisponibilidad {
-  /** Bloques que el participante marcó. */
+  /** Bloques que el participante marcó, con o sin horarios. */
   marcados: string[];
   /** Cupos y postulantes por bloque (los bloques sin horarios no aparecen). */
   resumenPorBloque: Record<string, ResumenBloque>;
@@ -16,8 +27,14 @@ export interface MiDisponibilidad {
   elegidos: string[];
   /** Máximo de ayudantías que puede recibir (lo define el encargado). */
   cantAyudantias: number;
-  /** Si el encargado ya generó la asignación (hay resultados). */
+  /** Si el encargado ya generó la asignación. */
   generada: boolean;
+  /** Plazo para marcar disponibilidad, si el encargado lo fijó. */
+  plazo: string | null;
+  /** Avisos del encargado, del más nuevo al más antiguo. */
+  avisos: AvisoPostulante[];
+  /** Cuántas ayudantías se le pueden asignar y qué bloques le convienen. */
+  estado: EstadoPostulante | null;
 }
 
 /** Disponibilidad del usuario actual como participante de la asignación. */
@@ -26,34 +43,49 @@ export async function obtenerMiDisponibilidad(
 ): Promise<MiDisponibilidad> {
   const usuario = await obtenerUsuario();
   const supabase = await crearClienteServidor();
-  const [horarios, resumen, seleccion, resultados] = await Promise.all([
-    supabase
-      .from("horario")
-      .select("id_horario, id_bloque")
-      .eq("id_asignacion", idAsignacion),
-    supabase.rpc("resumen_bloques", { p_asignacion: idAsignacion }),
-    supabase
-      .from("seleccion")
-      .select(
-        "cant_ayudantias, seleccion_horario(id_horario), resultado(id_horario)",
-      )
-      .eq("id_asignacion", idAsignacion)
-      .eq("id_usuario", usuario.id)
-      .maybeSingle()
-      .overrideTypes<
-        {
-          cant_ayudantias: number;
-          seleccion_horario: { id_horario: string }[];
-          resultado: { id_horario: string }[];
-        },
-        { merge: false }
-      >(),
-    supabase
-      .from("resultado")
-      .select("id_horario", { count: "exact", head: true })
-      .eq("id_asignacion", idAsignacion),
-  ]);
-  if (horarios.error || resumen.error || seleccion.error || resultados.error)
+  const [horarios, resumen, seleccion, asignacion, avisos, estado] =
+    await Promise.all([
+      supabase
+        .from("horario")
+        .select("id_horario, id_bloque")
+        .eq("id_asignacion", idAsignacion),
+      supabase.rpc("resumen_bloques", { p_asignacion: idAsignacion }),
+      supabase
+        .from("seleccion")
+        .select(
+          "cant_ayudantias, seleccion_bloque(id_bloque), resultado(id_horario)",
+        )
+        .eq("id_asignacion", idAsignacion)
+        .eq("id_usuario", usuario.id)
+        .maybeSingle()
+        .overrideTypes<
+          {
+            cant_ayudantias: number;
+            seleccion_bloque: { id_bloque: string }[];
+            resultado: { id_horario: string }[];
+          },
+          { merge: false }
+        >(),
+      supabase
+        .from("asignacion")
+        .select("generada_en, plazo")
+        .eq("id_asignacion", idAsignacion)
+        .single(),
+      // RLS deja ver solo los avisos propios.
+      supabase
+        .from("aviso")
+        .select("id_aviso, bloques, creado_en, leido_en")
+        .eq("id_asignacion", idAsignacion)
+        .order("creado_en", { ascending: false }),
+      consultarEnLinea(idAsignacion),
+    ]);
+  if (
+    horarios.error ||
+    resumen.error ||
+    seleccion.error ||
+    asignacion.error ||
+    avisos.error
+  )
     throw new Error("No se pudo cargar tu disponibilidad");
 
   const bloqueDe = new Map(
@@ -70,23 +102,30 @@ export async function obtenerMiDisponibilidad(
       postulantes: r.postulantes,
     };
 
-  const marcados = new Set<string>();
-  for (const { id_horario } of seleccion.data?.seleccion_horario ?? []) {
-    const bloque = bloqueDe.get(id_horario);
-    if (bloque) marcados.add(bloque);
-  }
-
+  const generada = asignacion.data.generada_en !== null;
   return {
-    marcados: [...marcados],
+    marcados: (seleccion.data?.seleccion_bloque ?? []).map((b) => b.id_bloque),
     resumenPorBloque,
-    elegidos: [
-      ...new Set(
-        (seleccion.data?.resultado ?? []).flatMap(
-          (r) => bloqueDe.get(r.id_horario) ?? [],
-        ),
-      ),
-    ],
+    // Mientras el encargado no genera, la asignación es tentativa: no se
+    // muestran horarios.
+    elegidos: !generada
+      ? []
+      : [
+          ...new Set(
+            (seleccion.data?.resultado ?? []).flatMap(
+              (r) => bloqueDe.get(r.id_horario) ?? [],
+            ),
+          ),
+        ],
     cantAyudantias: seleccion.data?.cant_ayudantias ?? 1,
-    generada: (resultados.count ?? 0) > 0,
+    generada,
+    plazo: asignacion.data.plazo as string | null,
+    avisos: avisos.data.map((a) => ({
+      id: a.id_aviso as string,
+      bloques: a.bloques as string[],
+      creadoEn: a.creado_en as string,
+      leido: a.leido_en !== null,
+    })),
+    estado,
   };
 }
