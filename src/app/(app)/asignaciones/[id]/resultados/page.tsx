@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Mail } from "lucide-react";
+import { FileText, Mail, X } from "lucide-react";
 import { cn } from "cn";
 import {
   CargandoAsignacion,
@@ -13,7 +13,10 @@ import {
   type OpcionAjuste,
 } from "@/components/asignacion/ajustar-horario";
 import { PanelGenerar } from "@/components/asignacion/panel-generar";
-import { ReportePropuestas } from "@/components/asignacion/reporte-propuestas";
+import {
+  ActualizarReporte,
+  ReporteAsignacion,
+} from "@/components/asignacion/reporte-asignacion";
 import { buttonVariants } from "@/components/ui/button";
 import {
   listarBloques,
@@ -26,7 +29,7 @@ import {
   type Conflicto,
   type HorarioAjuste,
 } from "@/lib/ajustes/conflictos";
-import { fechaHora, paraCampoFecha } from "@/lib/fechas";
+import { fechaHora } from "@/lib/fechas";
 import { obtenerEstadoGeneracion } from "@/lib/generacion/datos";
 import { NOMBRE_DIA, rangoHoras } from "@/lib/grilla";
 import {
@@ -43,24 +46,30 @@ export const metadata: Metadata = { title: "Resultados · Ayudantías" };
 
 export default function PaginaResultados({
   params,
+  searchParams,
 }: PageProps<"/asignaciones/[id]/resultados">) {
   return (
     <Suspense fallback={<CargandoAsignacion />}>
-      <Contenido params={params} />
+      <Contenido params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function Contenido({
   params,
+  searchParams,
 }: {
   params: PageProps<"/asignaciones/[id]/resultados">["params"];
+  searchParams: PageProps<"/asignaciones/[id]/resultados">["searchParams"];
 }) {
-  const { id } = await params;
+  const [{ id }, consulta] = await Promise.all([params, searchParams]);
   const asignacion = await obtenerAsignacion(id);
   if (!asignacion) redirect(INICIO);
   return asignacion.rol === "encargado" ? (
-    <ResultadosEncargado asignacion={asignacion} />
+    <ResultadosEncargado
+      asignacion={asignacion}
+      conReporte={consulta.reporte === "1"}
+    />
   ) : (
     <MisAyudantias asignacion={asignacion} />
   );
@@ -92,24 +101,30 @@ function DescripcionHorario({ h }: { h: HorarioResultado }) {
 
 async function ResultadosEncargado({
   asignacion,
+  conReporte,
 }: {
   asignacion: DetalleAsignacion;
+  /** El encargado pidió el reporte (?reporte=1): se calcula solo entonces. */
+  conReporte: boolean;
 }) {
   const [{ horarios, carga, exclusiones }, estado, reporte, bloques] =
     await Promise.all([
       listarResultados(asignacion.id),
       obtenerEstadoGeneracion(asignacion.id),
-      obtenerReporte(asignacion.id),
-      listarBloques(asignacion.idPlanilla),
+      conReporte ? obtenerReporte(asignacion.id) : null,
+      conReporte ? listarBloques(asignacion.idPlanilla) : [],
     ]);
-  const vista = armarVista(reporte, {
-    horarios: new Map(horarios.map((h) => [h.id, h])),
-    // En una Franja, `etiqueta` es la del horario ("Paralelo 1"). Los bloques
-    // propuestos no tienen horario, así que se nombran solo por día y hora,
-    // igual que los horarios del reporte (que tampoco muestran el bloque).
-    bloques: new Map(bloques.map((b) => [b.id, { ...b, etiqueta: null }])),
-    personas: new Map(carga.map((c) => [c.idSeleccion, nombreDe(c)])),
-  });
+  const vista =
+    reporte &&
+    armarVista(reporte, {
+      horarios: new Map(horarios.map((h) => [h.id, h])),
+      // En una Franja, `etiqueta` es la del horario ("Paralelo 1"). Los
+      // bloques propuestos no tienen horario, así que se nombran solo por día
+      // y hora, igual que los horarios del reporte.
+      bloques: new Map(bloques.map((b) => [b.id, { ...b, etiqueta: null }])),
+      personas: new Map(carga.map((c) => [c.idSeleccion, nombreDe(c)])),
+    });
+  const ruta = `/asignaciones/${asignacion.id}/resultados`;
 
   return (
     <>
@@ -129,11 +144,55 @@ async function ResultadosEncargado({
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="flex min-w-0 flex-col gap-6">
-            <ReportePropuestas
-              idAsignacion={asignacion.id}
-              reporte={vista}
-              plazo={asignacion.plazo ? paraCampoFecha(asignacion.plazo) : ""}
-            />
+            <section
+              id="reporte"
+              aria-labelledby="reporte-titulo"
+              className="flex scroll-mt-4 flex-col gap-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <h2 id="reporte-titulo" className="text-lg font-bold">
+                    Reporte para completar la asignación
+                  </h2>
+                  {!vista && (
+                    <p className="text-muted-foreground text-sm">
+                      Diagnóstico de lo que falta y planes para completarla.
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {vista ? (
+                    <ActualizarReporte />
+                  ) : (
+                    <Link
+                      href={`${ruta}?reporte=1#reporte`}
+                      className={cn(buttonVariants(), "h-10 px-4")}
+                    >
+                      <FileText aria-hidden />
+                      Generar reporte
+                    </Link>
+                  )}
+                  {vista && (
+                    <Link
+                      href={ruta}
+                      className={cn(
+                        buttonVariants({ variant: "ghost" }),
+                        "h-10 px-4",
+                      )}
+                    >
+                      <X aria-hidden />
+                      Cerrar reporte
+                    </Link>
+                  )}
+                </div>
+              </div>
+              {vista && (
+                <ReporteAsignacion
+                  idAsignacion={asignacion.id}
+                  reporte={vista}
+                />
+              )}
+            </section>
             <h2 className="text-lg font-bold">
               Resultado por horario
               {!asignacion.generadaEn && (

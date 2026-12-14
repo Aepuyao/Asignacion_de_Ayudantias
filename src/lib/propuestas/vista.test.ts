@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Reporte, TarjetaReporte } from "../asignacion/reporte";
+import type { Diagnostico, Reporte } from "../asignacion/reporte";
 import { armarVista, diagnosticar, nombreFranja, type Nombres } from "./vista";
 
-const tarjeta = (t: Partial<TarjetaReporte>): TarjetaReporte => ({
+const tarjeta = (t: Partial<Diagnostico>): Diagnostico => ({
   idHorario: "vie",
   cupos: 2,
   faltan: 1,
   marcaron: 0,
   aqui: 0,
-  propuestas: [],
   ...t,
 });
 
@@ -44,104 +43,85 @@ describe("diagnosticar", () => {
 });
 
 describe("armarVista", () => {
+  const cobertura = { cuposCubiertos: 4, cuposTotales: 4 };
   const base: Reporte = {
     cuposCubiertos: 3,
     cuposTotales: 4,
-    conCapacidad: { personas: 1, ayudantias: 1 },
-    tarjetas: [],
+    sinCubrir: [tarjeta({})],
+    incompletos: [
+      { idSeleccion: "ana", recibidas: 0, maximo: 2, registrada: false },
+      { idSeleccion: "beto", recibidas: 1, maximo: 2, registrada: true },
+    ],
+    predefinidos: [
+      {
+        tipo: "predefinidos",
+        traslados: [{ desde: "vie", hacia: { idHorario: "lun" }, cupos: 1 }],
+        movimientos: [
+          { idSeleccion: "ana", desde: null, hacia: { idHorario: "lun" } },
+        ],
+        cobertura,
+        faltan: 0,
+      },
+    ],
+    propuestos: [
+      {
+        tipo: "propuestos",
+        traslados: [{ desde: "vie", hacia: { idBloque: "JUE" }, cupos: 2 }],
+        movimientos: [
+          { idSeleccion: "beto", desde: "lun", hacia: { idBloque: "JUE" } },
+        ],
+        cobertura: { cuposCubiertos: 3, cuposTotales: 4 },
+        faltan: 1,
+      },
+    ],
+    mixtos: [],
+    avisosVigentes: 0,
   };
 
-  it("indica cuando está completa y no muestra propuestas", () => {
+  it("indica cuando está completa y no muestra planes", () => {
     const v = armarVista(
-      { ...base, cuposCubiertos: 4, tarjetas: [tarjeta({})] },
+      { ...base, cuposCubiertos: 4, sinCubrir: [] },
       nombres,
     );
     expect(v.completo).toBe(true);
-    expect(v.tarjetas).toEqual([]);
-    expect(v.resumen).toMatch(/Todos los cupos/);
+    expect(v.resumen).toMatch(/^La asignación está completa/);
+    expect([...v.predefinidos, ...v.propuestos, ...v.mixtos]).toEqual([]);
   });
 
-  it("redacta cada propuesta con sus movimientos y su acción", () => {
-    const cobertura = { cuposCubiertos: 4, cuposTotales: 4 };
-    const v = armarVista(
-      {
-        ...base,
-        tarjetas: [
-          tarjeta({
-            propuestas: [
-              {
-                tipo: "traspasar",
-                hacia: "lun",
-                movimientos: [
-                  { idSeleccion: "ana", desde: null, hacia: "lun" },
-                ],
-                cobertura,
-              },
-              {
-                tipo: "bloquePropuesto",
-                idBloque: "JUE",
-                postulantes: 2,
-                movimientos: [
-                  { idSeleccion: "beto", desde: "lun", hacia: null },
-                ],
-                cobertura,
-              },
-              {
-                tipo: "fueraDeDisponibilidad",
-                idSeleccion: "ana",
-                movimientos: [
-                  {
-                    idSeleccion: "ana",
-                    desde: "lun",
-                    hacia: "vie",
-                    fueraDeDisponibilidad: true,
-                  },
-                ],
-                cobertura,
-              },
-              {
-                tipo: "avisar",
-                personas: [{ idSeleccion: "beto", bloques: ["JUE"] }],
-              },
-              {
-                tipo: "bajarCupo",
-                cobertura: { cuposCubiertos: 3, cuposTotales: 3 },
-              },
-            ],
-          }),
-        ],
-      },
-      nombres,
+  it("redacta el diagnóstico, los ayudantes y los avisos", () => {
+    const v = armarVista({ ...base, avisosVigentes: 3 }, nombres);
+    expect(v.resumen).toBe(
+      "Faltan 1 ayudante en 1 horario (3 de 4 cupos cubiertos).",
     );
-    expect(v.resumen).toMatch(/^Faltan 1 ayudante en 1 horario/);
-    const [t] = v.tarjetas;
-    expect(t.titulo).toBe("Vie 17:00–18:10 (P1)");
-    const [traspasar, bloque, fuera, avisar, bajar] = t.propuestas;
-    expect(traspasar.titulo).toBe(
-      `Pasar el cupo a ${nombreFranja(nombres.horarios.get("lun"))}`,
-    );
-    expect(traspasar.detalle).toEqual([
-      `Ana toma ${nombreFranja(nombres.horarios.get("lun"))}`,
+    expect(v.sinCubrir[0].titulo).toBe("Vie 17:00–18:10 (P1)");
+    expect(v.sinCubrir[0].diagnostico).toMatch(/nadie lo marcó/);
+    expect(v.incompletos.map((a) => `${a.nombre}: ${a.detalle}`)).toEqual([
+      "Ana: No ha marcado disponibilidad (máximo 2)",
+      "Beto: 1 de 2 ayudantías",
     ]);
-    expect(traspasar.cobertura).toBe("Quedarían 4 de 4 cupos cubiertos");
-    expect(traspasar.accion).toEqual({
-      tipo: "traspasar",
-      desde: "vie",
-      hacia: "lun",
-    });
-    expect(bloque.detalle[1]).toMatch(
-      /^Beto pasa de Lun 8:15–9:25 al horario nuevo$/,
-    );
-    expect(bloque.accion).toEqual({
-      tipo: "bloquePropuesto",
-      desde: "vie",
-      idBloque: "JUE",
-    });
-    expect(fuera.titulo).toBe("Asignar a Ana aunque no marcó este horario");
-    expect(fuera.detalle[0]).toMatch(/\(no lo marcó\)$/);
-    expect(avisar.detalle[0]).toMatch(/^Beto: Jue 14:00–15:10$/);
-    expect(avisar.cobertura).toBeNull();
-    expect(bajar.titulo).toBe("Bajar el cupo a 1");
-    expect(bajar.accion).toEqual({ tipo: "bajarCupo", idHorario: "vie" });
+    expect(v.avisos).toMatch(/^Hay 3 avisos del sistema vigentes/);
+    expect(armarVista(base, nombres).avisos).toBeNull();
+  });
+
+  it("redacta cada plan con traslados, movimientos, cobertura y acción", () => {
+    const v = armarVista(base, nombres);
+    const lun = nombreFranja(nombres.horarios.get("lun"));
+    const [p] = v.predefinidos;
+    expect(p.titulo).toBe("Plan 1");
+    expect(p.traslados).toEqual([`1 cupo de Vie 17:00–18:10 (P1) a ${lun}`]);
+    expect(p.movimientos).toEqual([`Ana toma ${lun}`]);
+    expect(p.cobertura).toBe("Quedarían 4 de 4 cupos cubiertos");
+    expect(p.faltan).toBe(0);
+    expect(p.accion).toEqual(base.predefinidos[0].traslados);
+
+    const [q] = v.propuestos;
+    expect(q.traslados).toEqual([
+      "2 cupos de Vie 17:00–18:10 (P1) a un horario nuevo el Jue 14:00–15:10",
+    ]);
+    expect(q.movimientos).toEqual([
+      `Beto pasa de ${lun} a un horario nuevo el Jue 14:00–15:10`,
+    ]);
+    expect(q.faltan).toBe(1);
+    expect(v.mixtos).toEqual([]);
   });
 });

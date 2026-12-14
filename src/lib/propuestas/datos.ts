@@ -4,12 +4,12 @@ import { leer } from "@/lib/disponibilidad/en-linea";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 /**
- * Reporte para completar la asignación (T23). Solo para el encargado: lee
- * las marcas en bloques sin horario y las quitas manuales.
+ * Reporte para completar la asignación (T26). Solo para el encargado: lee
+ * las marcas en bloques sin horario y cuántos avisos del sistema hay.
  */
 export async function obtenerReporte(idAsignacion: string): Promise<Reporte> {
   const supabase = await crearClienteServidor();
-  const [datos, marcas, exclusiones] = await Promise.all([
+  const [datos, marcas, avisos] = await Promise.all([
     leer(supabase, idAsignacion),
     supabase
       .from("seleccion_bloque")
@@ -28,11 +28,12 @@ export async function obtenerReporte(idAsignacion: string): Promise<Reporte> {
         { merge: false }
       >(),
     supabase
-      .from("exclusion")
-      .select("id_seleccion, id_horario")
-      .eq("id_asignacion", idAsignacion),
+      .from("aviso")
+      .select("id_aviso", { count: "exact", head: true })
+      .eq("id_asignacion", idAsignacion)
+      .eq("origen", "sistema"),
   ]);
-  if (marcas.error || exclusiones.error)
+  if (marcas.error || avisos.error)
     throw new Error("No se pudo cargar el reporte de la asignación");
 
   // Bloques que marcaron postulantes y en que no hay ningún horario.
@@ -53,8 +54,6 @@ export async function obtenerReporte(idAsignacion: string): Promise<Reporte> {
 
   return armarReporte(datos, {
     bloquesPropuestos: [...propuestos.values()],
-    exclusiones: new Set(
-      exclusiones.data.map((e) => `${e.id_seleccion}|${e.id_horario}`),
-    ),
+    avisosVigentes: avisos.count ?? 0,
   });
 }

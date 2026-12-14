@@ -1,7 +1,15 @@
-import type { Movimiento, Propuesta } from "../asignacion/algoritmo";
-import type { Reporte, TarjetaReporte } from "../asignacion/reporte";
+import type {
+  Destino,
+  MovimientoPlan,
+  PlanCompleto,
+  Traslado,
+} from "../asignacion/planes";
+import type {
+  AyudanteIncompleto,
+  Diagnostico,
+  Reporte,
+} from "../asignacion/reporte";
 import { NOMBRE_DIA_CORTO, rangoHoras } from "../grilla";
-import type { AccionPropuesta } from "./acciones";
 
 /** Lo mínimo para nombrar un horario o un bloque. */
 export interface Franja {
@@ -12,35 +20,50 @@ export interface Franja {
   etiqueta?: string | null;
 }
 
-export interface PropuestaVista {
-  clave: string;
-  tipo: Propuesta["tipo"];
-  titulo: string;
-  /** Movimientos o detalle, ya redactados. */
-  detalle: string[];
-  /** "Quedarían 23 de 24 cupos cubiertos", si aplica. */
-  cobertura: string | null;
-  accion: AccionPropuesta;
+export interface Nombres {
+  horarios: ReadonlyMap<string, Franja>;
+  bloques: ReadonlyMap<string, Franja>;
+  personas: ReadonlyMap<string, string>;
 }
 
-export interface TarjetaVista {
+export interface SinCubrirVista {
   idHorario: string;
   titulo: string;
   faltan: number;
   diagnostico: string;
-  propuestas: PropuestaVista[];
+}
+
+export interface AyudanteVista {
+  idSeleccion: string;
+  nombre: string;
+  detalle: string;
+}
+
+export interface PlanVista {
+  clave: string;
+  titulo: string;
+  /** Traslados de cupos, ya redactados. */
+  traslados: string[];
+  /** Quiénes se mueven, ya redactado. */
+  movimientos: string[];
+  /** "Quedarían 24 de 24 cupos cubiertos". */
+  cobertura: string;
+  /** Cupos que siguen sin cubrir con este plan (0 si es completo). */
+  faltan: number;
+  /** Lo que se envía a aplicarPlan. */
+  accion: Traslado[];
 }
 
 export interface ReporteVista {
   completo: boolean;
   resumen: string;
-  tarjetas: TarjetaVista[];
-}
-
-export interface Nombres {
-  horarios: ReadonlyMap<string, Franja>;
-  bloques: ReadonlyMap<string, Franja>;
-  personas: ReadonlyMap<string, string>;
+  /** "Hay 3 avisos del sistema vigentes…", o null si no hay. */
+  avisos: string | null;
+  sinCubrir: SinCubrirVista[];
+  incompletos: AyudanteVista[];
+  predefinidos: PlanVista[];
+  propuestos: PlanVista[];
+  mixtos: PlanVista[];
 }
 
 const plural = (n: number, uno: string, varios: string) =>
@@ -54,7 +77,7 @@ export function nombreFranja(f: Franja | undefined): string {
 }
 
 /** Explica, en una frase, por qué el horario quedó sin cubrir. */
-export function diagnosticar(t: TarjetaReporte): string {
+export function diagnosticar(t: Diagnostico): string {
   const necesita = `Necesita ${plural(t.cupos, "ayudante", "ayudantes")}`;
   if (t.marcaron === 0) return `${necesita}, pero nadie lo marcó.`;
   const otros = t.marcaron - t.aqui;
@@ -63,95 +86,47 @@ export function diagnosticar(t: TarjetaReporte): string {
   return `${necesita} y lo ${t.marcaron === 1 ? "marcó 1 persona" : `marcaron ${t.marcaron} personas`}, pero ${otros === 1 ? "1 no puede" : `${otros} no pueden`} tomarlo sin dejar otro horario sin cubrir (ya tienen su máximo o un horario que choca).`;
 }
 
-function movimiento(m: Movimiento, n: Nombres): string {
-  const quien = n.personas.get(m.idSeleccion) ?? "Alguien";
-  const hacia =
-    m.hacia === null
-      ? "el horario nuevo"
-      : nombreFranja(n.horarios.get(m.hacia));
-  const fuera = m.fueraDeDisponibilidad ? " (no lo marcó)" : "";
-  return m.desde === null
-    ? `${quien} toma ${hacia}${fuera}`
-    : `${quien} pasa de ${nombreFranja(n.horarios.get(m.desde))} ${m.hacia === null ? "al horario nuevo" : `a ${hacia}`}${fuera}`;
+function ayudante(a: AyudanteIncompleto, n: Nombres): AyudanteVista {
+  const detalle = !a.registrada
+    ? `No ha marcado disponibilidad (máximo ${a.maximo})`
+    : a.recibidas === 0
+      ? `Sin ayudantía (máximo ${a.maximo})`
+      : `${a.recibidas} de ${a.maximo} ayudantías`;
+  return {
+    idSeleccion: a.idSeleccion,
+    nombre: n.personas.get(a.idSeleccion) ?? "Alguien",
+    detalle,
+  };
 }
 
-function propuesta(
-  p: Propuesta,
-  t: TarjetaReporte,
-  i: number,
-  n: Nombres,
-): PropuestaVista {
-  const clave = `${t.idHorario}-${i}`;
-  const cobertura =
-    "cobertura" in p
-      ? `Quedarían ${p.cobertura.cuposCubiertos} de ${p.cobertura.cuposTotales} cupos cubiertos`
-      : null;
-  const movs =
-    "movimientos" in p ? p.movimientos.map((m) => movimiento(m, n)) : [];
-  switch (p.tipo) {
-    case "traspasar":
-      return {
-        clave,
-        tipo: p.tipo,
-        titulo: `Pasar el cupo a ${nombreFranja(n.horarios.get(p.hacia))}`,
-        detalle: movs,
-        cobertura,
-        accion: { tipo: "traspasar", desde: t.idHorario, hacia: p.hacia },
-      };
-    case "bloquePropuesto":
-      return {
-        clave,
-        tipo: p.tipo,
-        titulo: `Crear un horario el ${nombreFranja(n.bloques.get(p.idBloque))} y pasarle el cupo`,
-        detalle: [
-          `${p.postulantes === 1 ? "Lo propuso 1 persona" : `Lo propusieron ${p.postulantes} personas`} sin que hubiera horario.`,
-          ...movs,
-        ],
-        cobertura,
-        accion: {
-          tipo: "bloquePropuesto",
-          desde: t.idHorario,
-          idBloque: p.idBloque,
-        },
-      };
-    case "fueraDeDisponibilidad":
-      return {
-        clave,
-        tipo: p.tipo,
-        titulo: `Asignar a ${n.personas.get(p.idSeleccion) ?? "alguien"} aunque no marcó este horario`,
-        detalle: movs,
-        cobertura,
-        accion: {
-          tipo: "fueraDeDisponibilidad",
-          idHorario: t.idHorario,
-          idSeleccion: p.idSeleccion,
-        },
-      };
-    case "avisar":
-      return {
-        clave,
-        tipo: p.tipo,
-        titulo: `Pedirle disponibilidad a ${plural(p.personas.length, "persona", "personas")}`,
-        detalle: [
-          ...p.personas.map(
-            (a) =>
-              `${n.personas.get(a.idSeleccion) ?? "Alguien"}: ${a.bloques.map((b) => nombreFranja(n.bloques.get(b))).join(", ")}`,
-          ),
-          "Si cualquiera marca uno de sus bloques, el horario recibe un ayudante más.",
-        ],
-        cobertura: null,
-        accion: { tipo: "avisar", personas: p.personas },
-      };
-    case "bajarCupo":
-      return {
-        clave,
-        tipo: p.tipo,
-        titulo: `Bajar el cupo a ${t.cupos - 1}`,
-        detalle: ["El horario queda con un ayudante menos."],
-        cobertura,
-        accion: { tipo: "bajarCupo", idHorario: t.idHorario },
-      };
-  }
+function nombreDestino(d: Destino, n: Nombres): string {
+  return "idHorario" in d
+    ? nombreFranja(n.horarios.get(d.idHorario))
+    : `un horario nuevo el ${nombreFranja(n.bloques.get(d.idBloque))}`;
+}
+
+function traslado(t: Traslado, n: Nombres): string {
+  return `${plural(t.cupos, "cupo", "cupos")} de ${nombreFranja(n.horarios.get(t.desde))} a ${nombreDestino(t.hacia, n)}`;
+}
+
+function movimiento(m: MovimientoPlan, n: Nombres): string {
+  const quien = n.personas.get(m.idSeleccion) ?? "Alguien";
+  const hacia = nombreDestino(m.hacia, n);
+  return m.desde === null
+    ? `${quien} toma ${hacia}`
+    : `${quien} pasa de ${nombreFranja(n.horarios.get(m.desde))} a ${hacia}`;
+}
+
+function plan(p: PlanCompleto, i: number, n: Nombres): PlanVista {
+  return {
+    clave: `${p.tipo}-${i}`,
+    titulo: `Plan ${i + 1}`,
+    traslados: p.traslados.map((t) => traslado(t, n)),
+    movimientos: p.movimientos.map((m) => movimiento(m, n)),
+    cobertura: `Quedarían ${p.cobertura.cuposCubiertos} de ${p.cobertura.cuposTotales} cupos cubiertos`,
+    faltan: p.faltan,
+    accion: p.traslados,
+  };
 }
 
 /** Redacta el reporte para mostrarlo. */
@@ -159,23 +134,29 @@ export function armarVista(r: Reporte, n: Nombres): ReporteVista {
   const faltan = r.cuposTotales - r.cuposCubiertos;
   const completo = faltan === 0;
   const resumen = completo
-    ? `Todos los cupos quedaron cubiertos (${r.cuposCubiertos} de ${r.cuposTotales}).`
-    : `Faltan ${plural(faltan, "ayudante", "ayudantes")} en ${plural(r.tarjetas.length, "horario", "horarios")}${
-        r.conCapacidad.personas > 0
-          ? `, y a ${plural(r.conCapacidad.personas, "persona", "personas")} les ${r.conCapacidad.ayudantias === 1 ? "falta 1 ayudantía" : `faltan ${r.conCapacidad.ayudantias} ayudantías`} para su máximo`
-          : ""
-      }. Aplica una propuesta por vez: el reporte se recalcula después de cada una.`;
+    ? `La asignación está completa: todos los cupos quedaron cubiertos (${r.cuposCubiertos} de ${r.cuposTotales}).`
+    : `Faltan ${plural(faltan, "ayudante", "ayudantes")} en ${plural(r.sinCubrir.length, "horario", "horarios")} (${r.cuposCubiertos} de ${r.cuposTotales} cupos cubiertos).`;
+  const avisos =
+    r.avisosVigentes === 0
+      ? null
+      : `${r.avisosVigentes === 1 ? "Hay 1 aviso del sistema vigente" : `Hay ${r.avisosVigentes} avisos del sistema vigentes`}: se les pidió a esas personas marcar bloques que completarían la asignación.`;
+  const planes = (lista: PlanCompleto[]) =>
+    completo ? [] : lista.map((p, i) => plan(p, i, n));
   return {
     completo,
     resumen,
-    tarjetas: completo
+    avisos,
+    sinCubrir: completo
       ? []
-      : r.tarjetas.map((t) => ({
+      : r.sinCubrir.map((t) => ({
           idHorario: t.idHorario,
           titulo: nombreFranja(n.horarios.get(t.idHorario)),
           faltan: t.faltan,
           diagnostico: diagnosticar(t),
-          propuestas: t.propuestas.map((p, i) => propuesta(p, t, i, n)),
         })),
+    incompletos: r.incompletos.map((a) => ayudante(a, n)),
+    predefinidos: planes(r.predefinidos),
+    propuestos: planes(r.propuestos),
+    mixtos: planes(r.mixtos),
   };
 }
