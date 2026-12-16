@@ -42,11 +42,18 @@ interface FilaEncuesta {
   creada_en: string;
   id_planilla: string;
   planilla: { nombre: string } | null;
-  respuesta: { count: number }[];
+  respuesta: { id_respuesta: string }[];
 }
 
+/*
+ * Las respuestas se cuentan pidiendo sus ids y no con respuesta(count): el
+ * dueño solo tiene permiso sobre algunas columnas de respuesta (no puede leer
+ * el token) y, así, PostgREST 17 toma "count" como una columna y la base
+ * rechaza la consulta ("permission denied for table respuesta"). Una
+ * encuesta tiene a lo más 300 respuestas.
+ */
 const COLUMNAS =
-  "id_encuesta, nombre, codigo, abierta, creada_en, id_planilla, planilla(nombre), respuesta(count)";
+  "id_encuesta, nombre, codigo, abierta, creada_en, id_planilla, planilla(nombre), respuesta(id_respuesta)";
 
 function aDetalle(fila: FilaEncuesta): DetalleEncuesta {
   return {
@@ -54,7 +61,7 @@ function aDetalle(fila: FilaEncuesta): DetalleEncuesta {
     nombre: fila.nombre,
     codigo: fila.codigo,
     abierta: fila.abierta,
-    respuestas: fila.respuesta[0]?.count ?? 0,
+    respuestas: fila.respuesta.length,
     idPlanilla: fila.id_planilla,
     planilla: fila.planilla?.nombre ?? "",
     creadaEn: fila.creada_en,
