@@ -21,6 +21,14 @@ import { Button } from "@/components/ui/button";
 import type { Bloque } from "@/lib/asignaciones/datos";
 import { bloquearBloques } from "@/lib/encuestas/acciones";
 import {
+  agregar,
+  confirmar,
+  crearEstado,
+  descartar,
+  sincronizar,
+  visibles,
+} from "@/lib/encuestas/bloqueos";
+import {
   alumnosQueVotaron,
   contarVotos,
   type Voto,
@@ -34,8 +42,6 @@ interface Props {
   /** Respuestas en total, para mostrar "3 de 12". */
   respuestas: number;
 }
-
-type Guardado = "listo" | "guardando" | "error";
 
 /** Bloques que esperan confirmación porque ya tienen votos. */
 interface Pendiente {
@@ -58,39 +64,34 @@ export function EditorBloqueos({
   votos,
   respuestas,
 }: Props) {
-  const [bloqueados, setBloqueados] = useState<ReadonlySet<string>>(
-    () => new Set(iniciales),
+  const [estadoBloqueos, setEstadoBloqueos] = useState(() =>
+    crearEstado(iniciales),
   );
+  // Si el servidor manda otros bloqueados (por ejemplo, al refrescar la
+  // página), pasan a ser lo confirmado. Se ajusta durante el render, como
+  // recomienda React para el estado que depende de las props.
+  const sincronizado = sincronizar(estadoBloqueos, iniciales);
+  if (sincronizado !== estadoBloqueos) setEstadoBloqueos(sincronizado);
+  const bloqueados = useMemo(() => visibles(sincronizado), [sincronizado]);
+
   const [editando, setEditando] = useState(false);
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
-  const [guardado, setGuardado] = useState<Guardado>("listo");
   const [error, setError] = useState<string | null>(null);
   // Los cambios se guardan en orden, uno tras otro.
   const cola = useRef<Promise<void>>(Promise.resolve());
-  const enCola = useRef(0);
+  const siguienteId = useRef(0);
+  const guardando = sincronizado.pendientes.length > 0;
 
   const cuenta = useMemo(
     () => contarVotos(votos, bloqueados),
     [votos, bloqueados],
   );
 
-  const aplicar = useCallback((ids: string[], bloquear: boolean) => {
-    setBloqueados((anterior) => {
-      const nuevo = new Set(anterior);
-      for (const id of ids) {
-        if (bloquear) nuevo.add(id);
-        else nuevo.delete(id);
-      }
-      return nuevo;
-    });
-  }, []);
-
   const guardar = useCallback(
     (ids: string[], bloquear: boolean) => {
-      aplicar(ids, bloquear);
+      const id = ++siguienteId.current;
+      setEstadoBloqueos((e) => agregar(e, { id, ids, bloquear }));
       setError(null);
-      setGuardado("guardando");
-      enCola.current++;
       cola.current = cola.current.then(async () => {
         const r = await bloquearBloques(idEncuesta, ids, bloquear).catch(
           () =>
@@ -99,18 +100,13 @@ export function EditorBloqueos({
               error: "No se pudo guardar el último cambio. Revisa tu conexión.",
             }) as const,
         );
-        enCola.current--;
-        if (!r.ok) {
-          aplicar(ids, !bloquear);
-          setError(r.error);
-          setGuardado("error");
-          return;
-        }
-        if (enCola.current === 0)
-          setGuardado((g) => (g === "error" ? g : "listo"));
+        // Si falla, el cambio se descarta: la pantalla vuelve a lo que la
+        // base de datos tiene, con los demás cambios pendientes encima.
+        setEstadoBloqueos((e) => (r.ok ? confirmar(e, id) : descartar(e, id)));
+        if (!r.ok) setError(r.error);
       });
     },
-    [aplicar, idEncuesta],
+    [idEncuesta],
   );
 
   const seleccionar = useCallback(
@@ -197,7 +193,7 @@ export function EditorBloqueos({
           role="status"
           className="text-muted-foreground flex items-center gap-1.5 text-sm"
         >
-          {guardado === "guardando" ? (
+          {guardando ? (
             <>
               <LoaderCircle
                 className="size-4 animate-spin motion-reduce:animate-none"
