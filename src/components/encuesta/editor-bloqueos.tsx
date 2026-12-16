@@ -38,7 +38,12 @@ import {
   type Persona,
   type Voto,
 } from "@/lib/encuestas/votos";
+import {
+  SUGERENCIAS_POR_DEFECTO,
+  sugerirHorarios,
+} from "@/lib/encuestas/sugerencias";
 import { NOMBRE_DIA, rangoHoras } from "@/lib/grilla";
+import { PanelSugerencias } from "./panel-sugerencias";
 
 interface Props {
   idEncuesta: string;
@@ -85,6 +90,14 @@ export function EditorBloqueos({
   const [editando, setEditando] = useState(false);
   const [elegido, setElegido] = useState<string | null>(null);
   const total = respuestas.length;
+
+  // Sugerencias de horario (B04): se recalculan con los votos y bloqueos
+  // actuales, también los que llegan en vivo.
+  const [paralelos, setParalelos] = useState<1 | 2>(1);
+  const [cantidad, setCantidad] = useState(SUGERENCIAS_POR_DEFECTO);
+  // La sugerencia destacada se recuerda por sus bloques y no por su
+  // posición, que cambia cuando llegan respuestas nuevas.
+  const [destacada, setDestacada] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Los cambios se guardan en orden, uno tras otro.
@@ -128,9 +141,29 @@ export function EditorBloqueos({
     [guardar, votos],
   );
 
+  const sugerencias = useMemo(
+    () =>
+      sugerirHorarios({
+        bloques,
+        bloqueados,
+        votos,
+        respuestas,
+        paralelos,
+        cantidad,
+      }),
+    [bloques, bloqueados, votos, respuestas, paralelos, cantidad],
+  );
+  const indiceDestacada = sugerencias.findIndex(
+    (s) => s.bloques.join("+") === destacada,
+  );
+  const destacados = useMemo(
+    () => new Set(sugerencias[indiceDestacada]?.bloques ?? []),
+    [sugerencias, indiceDestacada],
+  );
+
   const estado = useCallback(
     (b: Bloque): EstadoCelda => {
-      const resaltada = !editando && b.id === elegido;
+      const resaltada = !editando && (b.id === elegido || destacados.has(b.id));
       if (bloqueados.has(b.id))
         return editando
           ? { texto: "Bloqueado" }
@@ -144,7 +177,7 @@ export function EditorBloqueos({
         resaltada,
       };
     },
-    [bloqueados, cuenta, editando, elegido, total],
+    [bloqueados, cuenta, destacados, editando, elegido, total],
   );
 
   const n = bloqueados.size;
@@ -239,6 +272,25 @@ export function EditorBloqueos({
           votos={votos}
           respuestas={respuestas}
           alCerrar={() => setElegido(null)}
+        />
+      )}
+
+      {!editando && (
+        <PanelSugerencias
+          sugerencias={sugerencias}
+          bloques={bloques}
+          paralelos={paralelos}
+          cantidad={cantidad}
+          total={total}
+          elegida={indiceDestacada === -1 ? null : indiceDestacada}
+          alCambiarParalelos={(p) => {
+            setParalelos(p);
+            setDestacada(null);
+          }}
+          alCambiarCantidad={setCantidad}
+          alElegir={(i) =>
+            setDestacada(i === null ? null : sugerencias[i].bloques.join("+"))
+          }
         />
       )}
 
