@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { Aviso } from "@/components/aviso";
+import { FormularioRespuesta } from "@/components/encuesta/formulario-respuesta";
+import { GrillaHoraria } from "@/components/grilla-horaria";
+import { normalizarCodigo } from "@/lib/asignaciones/validacion";
+import { obtenerEncuestaPublica } from "@/lib/encuestas/datos";
+import { fechaHora } from "@/lib/fechas";
+
+export const metadata: Metadata = {
+  title: "Encuesta de disponibilidad · Ayudantías",
+  // El enlace es privado de cada curso: que no aparezca en buscadores.
+  robots: { index: false, follow: false },
+};
+
+/**
+ * Encuesta para alumnos (B01). Se ve con o sin sesión; el alumno responde con
+ * su nombre y, desde el mismo navegador, puede volver a cambiar su respuesta.
+ */
+export default function PaginaEncuestaAlumno({
+  params,
+}: PageProps<"/encuesta/[codigo]">) {
+  return (
+    <Suspense fallback={<Cargando />}>
+      <Contenido params={params} />
+    </Suspense>
+  );
+}
+
+async function Contenido({
+  params,
+}: {
+  params: PageProps<"/encuesta/[codigo]">["params"];
+}) {
+  const escrito = decodeURIComponent((await params).codigo);
+  const codigo = normalizarCodigo(escrito);
+  // La cookie de la respuesta queda en la ruta con el código en mayúsculas.
+  if (codigo !== escrito && codigo) redirect(`/encuesta/${codigo}`);
+
+  const encuesta = await obtenerEncuestaPublica(codigo);
+  if (!encuesta)
+    return (
+      <div className="mx-auto max-w-md pt-4 sm:pt-12">
+        <div className="bg-card rounded-xl border p-6 shadow-sm sm:p-8">
+          <h1 className="mb-4 text-[28px] leading-tight font-bold">
+            Encuesta no encontrada
+          </h1>
+          <Aviso>
+            El enlace no corresponde a ninguna encuesta. Puede que la hayan
+            eliminado o que el enlace esté incompleto: pídeselo de nuevo a tu
+            ayudante.
+          </Aviso>
+        </div>
+      </div>
+    );
+
+  return (
+    <>
+      <p className="text-muted-foreground mb-2 text-sm font-semibold">
+        Encuesta de disponibilidad
+      </p>
+      <h1 className="text-[28px] leading-tight font-bold break-words sm:text-[32px]">
+        {encuesta.nombre}
+      </h1>
+
+      {encuesta.abierta ? (
+        <>
+          <p className="text-muted-foreground mt-2 mb-8 max-w-2xl">
+            Marca todos los bloques en que podrías ir a ayudantía y guarda tu
+            respuesta. No necesitas cuenta. Solo el ayudante verá tu nombre.
+          </p>
+          <FormularioRespuesta
+            codigo={encuesta.codigo}
+            bloques={encuesta.bloques}
+            nombre={encuesta.respuesta?.nombre ?? ""}
+            marcados={encuesta.respuesta?.bloques ?? []}
+            respondidaEn={
+              encuesta.respuesta
+                ? fechaHora(encuesta.respuesta.respondidaEn)
+                : null
+            }
+          />
+        </>
+      ) : (
+        <div className="mt-6 flex flex-col gap-6">
+          <Aviso tipo="aviso" className="max-w-2xl">
+            La encuesta está cerrada y ya no recibe respuestas.
+            {encuesta.respuesta
+              ? " Abajo está la respuesta que enviaste."
+              : " Si necesitas responder, pídele al ayudante que la vuelva a abrir."}
+          </Aviso>
+          {encuesta.respuesta && (
+            <section className="flex flex-col gap-4">
+              <h2 className="text-lg font-bold">
+                Respuesta de {encuesta.respuesta.nombre}
+              </h2>
+              <GrillaHoraria
+                bloques={encuesta.bloques}
+                titulo="Tu respuesta"
+                seleccionados={new Set(encuesta.respuesta.bloques)}
+              />
+            </section>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Cargando() {
+  return (
+    <div aria-busy="true" aria-label="Cargando encuesta">
+      <div className="bg-muted mb-3 h-4 w-40 animate-pulse rounded motion-reduce:animate-none" />
+      <div className="bg-muted mb-8 h-10 w-72 animate-pulse rounded motion-reduce:animate-none" />
+      <div className="bg-card h-96 animate-pulse rounded-xl border motion-reduce:animate-none" />
+    </div>
+  );
+}

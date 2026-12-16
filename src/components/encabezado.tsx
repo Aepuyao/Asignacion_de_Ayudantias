@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { Marca } from "@/components/marca";
+import { Navegacion } from "@/components/navegacion";
 import { SelectorTema } from "@/components/tema";
 import { Button } from "@/components/ui/button";
 import { cerrarSesion } from "@/lib/auth/acciones";
@@ -10,8 +11,11 @@ import { obtenerUsuario } from "@/lib/auth/usuario";
 export function Encabezado() {
   return (
     <header className="bg-card border-b">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <Marca href="/asignaciones" />
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
+        <span className="hidden sm:contents">
+          <Marca href="/asignaciones" />
+        </span>
+        <Navegacion />
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <Suspense fallback={null}>
             <CorreoUsuario />
