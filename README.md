@@ -106,6 +106,14 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - **Aplicar este plan** hace todos los traslados en una sola operación y recalcula la asignación. Si algo cambió desde que se generó el reporte, no se aplica nada y se pide generarlo de nuevo.
 - El reporte también muestra cuántos avisos del sistema hay vigentes. Si la asignación está completa, lo indica y no muestra planes.
 
+### Encuestas de disponibilidad para alumnos (B01)
+
+- En _Mis encuestas_ (en la navegación), un ayudante crea una encuesta con nombre y planilla de bloques, la edita, la elimina y la cierra o vuelve a abrir. Cada encuesta tiene un enlace `/encuesta/CODIGO` con un botón para copiarlo; los códigos no se repiten con los de otras encuestas ni asignaciones.
+- El alumno abre el enlace **sin cuenta**, escribe su nombre (hasta 60 caracteres), marca en la grilla los bloques en que puede. Cada cambio se guarda al instante (el nombre, al terminar de escribirlo); sin nombre no se guarda nada, pero lo marcado se mantiene. Si falla, lo marcado no se pierde y se puede reintentar.
+- Desde el mismo navegador puede volver a cambiar o borrar su respuesta: el token queda en una cookie httpOnly limitada a la página de la encuesta. Si la encuesta está cerrada o no existe, ve un mensaje.
+- El ayudante ve la lista de respuestas con el nombre, cuántos bloques marcó cada alumno y cuándo respondió, y puede borrar una respuesta. Los alumnos nunca ven las respuestas de otros.
+- Cada encuesta acepta hasta 300 respuestas, para limitar el abuso del enlace público.
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
@@ -151,7 +159,7 @@ Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
 ## Base de datos
 
-El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_bloque` (disponibilidad por bloque), `seleccion_horario`, `resultado`, `exclusion` (quitas manuales) y `aviso` (pedidos de disponibilidad, del encargado o del sistema).
+El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_bloque` (disponibilidad por bloque), `seleccion_horario`, `resultado`, `exclusion` (quitas manuales), `aviso` (pedidos de disponibilidad, del encargado o del sistema), y `encuesta`, `respuesta` y `respuesta_bloque` (encuestas para alumnos, B01). Los alumnos sin cuenta no acceden a las tablas: usan las funciones de encuestas de la tabla de abajo.
 
 La planilla predefinida **USM** (id `00000000-0000-4000-8000-000000000001`) trae los bloques de lunes a viernes, de 1-2 a 15-16, sin el bloque 7-8 los martes y jueves.
 
@@ -186,6 +194,9 @@ Funciones disponibles para la aplicación:
 | `asignar_fuera_de_disponibilidad(id_horario, id_seleccion)`       | Asigna a una persona a un horario que no marcó, como ajuste manual (T23; la aplicación ya no la usa)    |
 | `avisar_postulantes(id_asignacion, avisos, cambiar_plazo, plazo)` | Crea avisos del encargado y, si se pide, cambia el plazo (T23; la aplicación ya no la usa)              |
 | `bajar_cupo(id_horario)`                                          | Quita un cupo a un horario (T23; la aplicación ya no la usa)                                            |
+| `ver_encuesta(codigo, token)`                                     | Encuesta para el alumno: nombre, estado, bloques y su propia respuesta (sin sesión)                     |
+| `responder_encuesta(codigo, token, nombre, bloques)`              | Crea o reemplaza la respuesta del alumno y devuelve su token (sin sesión)                               |
+| `borrar_respuesta_encuesta(codigo, token)`                        | El alumno borra su respuesta mientras la encuesta está abierta (sin sesión)                             |
 
 ## Integración continua y despliegue
 

@@ -22,12 +22,18 @@ interface Props {
   planilla?: string;
   /** La planilla no se puede cambiar (la asignación ya tiene horarios). */
   planillaFija?: boolean;
+  /** Ejemplo en el campo de nombre. */
+  ejemploNombre?: string;
+  /** Explicación bajo "Planilla de bloques" cuando se puede elegir. */
+  ayudaPlanilla?: string;
+  /** Explicación cuando la planilla está fija. */
+  ayudaPlanillaFija?: string;
   enviar: string;
   enviando: string;
   cancelar: string;
 }
 
-/** Formulario para crear o editar una asignación. */
+/** Formulario para crear o editar una asignación o una encuesta. */
 export function FormularioAsignacion({
   accion,
   planillas,
@@ -35,6 +41,9 @@ export function FormularioAsignacion({
   nombre,
   planilla,
   planillaFija = false,
+  ejemploNombre = "Por ejemplo: Ayudantías Cálculo I",
+  ayudaPlanilla = "Los bloques horarios en que se pueden definir las ayudantías.",
+  ayudaPlanillaFija = "La asignación ya tiene horarios, así que la planilla no se puede cambiar.",
   enviar,
   enviando,
   cancelar,
@@ -56,7 +65,7 @@ export function FormularioAsignacion({
         name="nombre"
         required
         maxLength={LARGO_MAXIMO_NOMBRE}
-        placeholder="Por ejemplo: Ayudantías Cálculo I"
+        placeholder={ejemploNombre}
         defaultValue={estado.valores?.nombre ?? nombre}
         error={estado.errores?.nombre}
       />
@@ -66,9 +75,7 @@ export function FormularioAsignacion({
           Planilla de bloques
         </legend>
         <p className="text-muted-foreground -mt-1 text-sm">
-          {planillaFija
-            ? "La asignación ya tiene horarios, así que la planilla no se puede cambiar."
-            : "Los bloques horarios en que se pueden definir las ayudantías."}
+          {planillaFija ? ayudaPlanillaFija : ayudaPlanilla}
         </p>
         {/* key: al volver con error, la opción marcada sigue lo enviado. */}
         <div key={elegida} className="flex flex-col gap-2">

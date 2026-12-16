@@ -2,13 +2,25 @@ import { describe, expect, it } from "vitest";
 import { esRutaPublica, INICIO, rutaSiguiente } from "./rutas";
 
 describe("esRutaPublica", () => {
-  it("acepta inicio, ingreso, registro y confirmación", () => {
-    for (const ruta of ["/", "/ingreso", "/registro", "/auth/confirmar"])
+  it("acepta inicio, ingreso, registro, confirmación y encuestas", () => {
+    for (const ruta of [
+      "/",
+      "/ingreso",
+      "/registro",
+      "/auth/confirmar",
+      "/encuesta/7F3A9C21",
+    ])
       expect(esRutaPublica(ruta)).toBe(true);
   });
 
   it("rechaza las páginas privadas", () => {
-    for (const ruta of ["/asignaciones", "/asignaciones/1", "/ingresos"])
+    for (const ruta of [
+      "/asignaciones",
+      "/asignaciones/1",
+      "/ingresos",
+      "/encuestas",
+      "/encuestas/1",
+    ])
       expect(esRutaPublica(ruta)).toBe(false);
   });
 });
