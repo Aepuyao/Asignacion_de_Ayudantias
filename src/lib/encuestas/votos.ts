@@ -41,3 +41,47 @@ export function sinBloqueados(
 ): string[] {
   return bloques.filter((id) => !bloqueados.has(id));
 }
+
+/** Nivel de color del mapa de calor (B03): 0 sin votos, de 1 a 4 en cuartos. */
+export type NivelCalor = 0 | 1 | 2 | 3 | 4;
+
+/**
+ * Nivel proporcional a los votos respecto del total de respuestas: hasta un
+ * 25 % es 1, hasta 50 % es 2, hasta 75 % es 3 y sobre eso 4. Sin votos, 0.
+ */
+export function nivelCalor(votos: number, total: number): NivelCalor {
+  if (votos <= 0 || total <= 0) return 0;
+  const nivel = Math.ceil((Math.min(votos, total) / total) * 4);
+  return Math.max(1, Math.min(4, nivel)) as NivelCalor;
+}
+
+/** "7 de 12" para la celda del mapa. */
+export function textoConteo(votos: number, total: number): string {
+  return `${votos} de ${total}`;
+}
+
+export interface Persona {
+  id: string;
+  nombre: string;
+}
+
+/**
+ * Quiénes pueden y quiénes no en un bloque, ordenados por nombre. Solo lo ve
+ * el dueño de la encuesta.
+ */
+export function quienesPueden(
+  votos: readonly Voto[],
+  respuestas: readonly Persona[],
+  idBloque: string,
+): { pueden: Persona[]; noPueden: Persona[] } {
+  const marcaron = new Set(
+    votos.filter((v) => v.idBloque === idBloque).map((v) => v.idRespuesta),
+  );
+  const orden = [...respuestas].sort((a, b) =>
+    a.nombre.localeCompare(b.nombre, "es"),
+  );
+  return {
+    pueden: orden.filter((r) => marcaron.has(r.id)),
+    noPueden: orden.filter((r) => !marcaron.has(r.id)),
+  };
+}

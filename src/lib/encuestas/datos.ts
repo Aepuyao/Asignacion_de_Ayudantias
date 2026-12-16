@@ -226,3 +226,26 @@ export async function obtenerEncuestaPublica(
     },
   };
 }
+
+export interface MapaEncuesta {
+  /** Respuestas en total. */
+  total: number;
+  /** Votos por bloque, sin los bloqueados. */
+  conteos: Record<string, number>;
+}
+
+/**
+ * Cantidades del mapa de calor para el alumno (B03): sin nombres. Null si el
+ * código no existe.
+ */
+export async function obtenerMapaPublico(
+  codigo: string,
+): Promise<MapaEncuesta | null> {
+  if (!esCodigo(codigo)) return null;
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("mapa_encuesta", {
+    p_codigo: codigo,
+  });
+  if (error) throw new Error("No se pudo cargar el mapa de la encuesta");
+  return (data as MapaEncuesta | null) ?? null;
+}
