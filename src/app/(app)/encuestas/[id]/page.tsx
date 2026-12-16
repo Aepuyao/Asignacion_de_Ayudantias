@@ -8,12 +8,14 @@ import { Aviso } from "@/components/aviso";
 import { Confirmar } from "@/components/confirmar";
 import { Copiar } from "@/components/copiar";
 import { BotonEstado } from "@/components/encuesta/boton-estado";
+import { EditorBloqueos } from "@/components/encuesta/editor-bloqueos";
 import { EstadoEncuesta } from "@/components/encuesta/estado-encuesta";
 import { RutaNavegacion } from "@/components/ruta-navegacion";
 import { buttonVariants } from "@/components/ui/button";
 import { borrarRespuesta } from "@/lib/encuestas/acciones";
 import {
   listarRespuestas,
+  obtenerBloquesEncuesta,
   obtenerEncuesta,
   type DetalleEncuesta,
 } from "@/lib/encuestas/datos";
@@ -74,11 +76,34 @@ async function Contenido({
         </div>
       </div>
 
+      <div className="mb-10">
+        <Suspense
+          fallback={
+            <div className="bg-card h-96 animate-pulse rounded-xl border motion-reduce:animate-none" />
+          }
+        >
+          <Bloques encuesta={encuesta} />
+        </Suspense>
+      </div>
+
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <Respuestas encuesta={encuesta} />
         <Enlace encuesta={encuesta} />
       </div>
     </>
+  );
+}
+
+async function Bloques({ encuesta }: { encuesta: DetalleEncuesta }) {
+  const { bloques, bloqueados, votos } = await obtenerBloquesEncuesta(encuesta);
+  return (
+    <EditorBloqueos
+      idEncuesta={encuesta.id}
+      bloques={bloques}
+      bloqueados={bloqueados}
+      votos={votos}
+      respuestas={encuesta.respuestas}
+    />
   );
 }
 
