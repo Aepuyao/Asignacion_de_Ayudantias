@@ -128,6 +128,14 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - **En vivo:** cuando cambia una respuesta, un bloqueo o el estado de la encuesta, un trigger avisa por Supabase Realtime (`realtime.send`) en el canal público `encuesta:CODIGO`. El aviso no trae datos: cada página vuelve a pedir al servidor lo que puede ver. Al conectarse o reconectarse también se recarga, para no perder cambios. La página indica si está conectada.
 - Requiere que Supabase Realtime acepte canales públicos (_Realtime › Settings_, activado por defecto).
 
+### Sugerencia de horarios (B04)
+
+- Bajo el mapa, el ayudante ve _Sugerencias de horario_: elige 1 o 2 paralelos y cuántas sugerencias ver (por defecto 3, hasta 10).
+- **Un paralelo:** los bloques con más alumnos disponibles, de mayor a menor. **Dos paralelos:** los pares de bloques que maximizan los alumnos que pueden ir a al menos uno. Un par nunca repite el bloque ni usa bloques que se topan, y los bloques bloqueados nunca se sugieren.
+- En pares empatados se prefiere el que reparte mejor a los alumnos (menor diferencia entre quienes solo pueden en uno y quienes solo pueden en el otro); si sigue el empate, se ordena por día y hora.
+- Cada sugerencia muestra los alumnos cubiertos ("11 de 12, 92 %") y quiénes no pueden ir. Al elegirla, sus bloques se destacan en el mapa.
+- Se calculan en el navegador con los datos del mapa ([src/lib/encuestas/sugerencias.ts](src/lib/encuestas/sugerencias.ts)), así que se actualizan solas cuando llegan respuestas o cambian los bloqueos.
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
