@@ -38,6 +38,10 @@ const ERRORES: [string, string][] = [
     "Bloque no válido",
     "Algún bloque ya no es parte de la encuesta. Recarga la página.",
   ],
+  [
+    "Bloque bloqueado",
+    "El ayudante bloqueó uno de los bloques que marcaste. Recarga la página para ver los bloques disponibles.",
+  ],
 ];
 
 function mensajeError(mensaje: string): string {

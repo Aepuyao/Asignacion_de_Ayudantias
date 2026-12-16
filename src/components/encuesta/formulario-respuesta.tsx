@@ -1,11 +1,16 @@
 "use client";
 
 import { Check, LoaderCircle, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Aviso } from "@/components/aviso";
 import { Campo } from "@/components/campo";
 import { Confirmar } from "@/components/confirmar";
-import { GrillaHoraria, LeyendaGrilla } from "@/components/grilla-horaria";
+import {
+  GrillaHoraria,
+  LeyendaGrilla,
+  type EstadoCelda,
+  type MuestraLeyenda,
+} from "@/components/grilla-horaria";
 import type { Bloque } from "@/lib/asignaciones/datos";
 import { borrarMiRespuesta, guardarRespuesta } from "@/lib/encuestas/respuesta";
 import {
@@ -17,8 +22,14 @@ import {
 interface Props {
   codigo: string;
   bloques: Bloque[];
+  /** Bloques en que el ayudante no puede (B02): no se pueden marcar. */
+  bloqueados: string[];
   /** Respuesta guardada desde este navegador (vacía si no ha respondido). */
   nombre: string;
+  /**
+   * Bloques marcados, sin los bloqueados: esos votos siguen en la base de
+   * datos, pero el alumno no los puede cambiar y la base los conserva.
+   */
   marcados: string[];
   /** Fecha formateada de la respuesta guardada, o null si no hay. */
   respondidaEn: string | null;
@@ -51,6 +62,7 @@ function clave(nombre: string, marcados: ReadonlySet<string>): string {
 export function FormularioRespuesta({
   codigo,
   bloques,
+  bloqueados,
   nombre: nombreGuardado,
   marcados: marcadosGuardados,
   respondidaEn: respondidaInicial,
@@ -202,6 +214,8 @@ export function FormularioRespuesta({
     setBorrada(true);
   }
 
+  const estadoBloqueo = useEstadoBloqueo(bloqueados);
+
   const n = marcados.size;
   return (
     <div className="flex flex-col gap-6">
@@ -241,16 +255,11 @@ export function FormularioRespuesta({
         <GrillaHoraria
           bloques={bloques}
           titulo="Bloques en que puedes ir a ayudantía"
+          estado={estadoBloqueo}
           seleccionados={marcados}
           onSeleccionar={seleccionar}
         />
-        <LeyendaGrilla
-          items={[
-            { muestra: "disponible", texto: "Sin marcar" },
-            { muestra: "marcado", texto: "Puedo" },
-            { muestra: "libre", texto: "Bloque libre" },
-          ]}
-        />
+        <LeyendaGrilla items={leyenda(bloqueados.length > 0, true)} />
       </section>
 
       <div className="bg-background/95 sticky bottom-0 -mx-4 flex flex-col gap-3 border-t px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-5">
@@ -332,5 +341,59 @@ function EstadoGuardado({
         "Escribe tu nombre y marca los bloques en que puedes"
       )}
     </p>
+  );
+}
+
+const TEXTO_BLOQUEADO = "El ayudante no puede";
+
+/** Los bloques bloqueados se ven deshabilitados y no se pueden marcar. */
+function useEstadoBloqueo(bloqueados: string[]) {
+  const conjunto = useMemo(() => new Set(bloqueados), [bloqueados]);
+  return useCallback(
+    (b: Bloque): EstadoCelda =>
+      conjunto.has(b.id) ? { deshabilitada: true, texto: TEXTO_BLOQUEADO } : {},
+    [conjunto],
+  );
+}
+
+function leyenda(
+  hayBloqueados: boolean,
+  editable: boolean,
+): { muestra: MuestraLeyenda; texto: string }[] {
+  return [
+    {
+      muestra: editable ? "disponible" : "normal",
+      texto: editable ? "Sin marcar" : "No puedo",
+    },
+    { muestra: "marcado", texto: "Puedo" },
+    ...(hayBloqueados
+      ? [{ muestra: "atenuado" as const, texto: TEXTO_BLOQUEADO }]
+      : []),
+    { muestra: "libre", texto: "Bloque libre" },
+  ];
+}
+
+/** Respuesta de solo lectura, para cuando la encuesta está cerrada. */
+export function VistaRespuesta({
+  bloques,
+  bloqueados,
+  marcados,
+}: {
+  bloques: Bloque[];
+  bloqueados: string[];
+  marcados: string[];
+}) {
+  const estado = useEstadoBloqueo(bloqueados);
+  const seleccionados = useMemo(() => new Set(marcados), [marcados]);
+  return (
+    <>
+      <GrillaHoraria
+        bloques={bloques}
+        titulo="Tu respuesta"
+        estado={estado}
+        seleccionados={seleccionados}
+      />
+      <LeyendaGrilla items={leyenda(bloqueados.length > 0, false)} />
+    </>
   );
 }

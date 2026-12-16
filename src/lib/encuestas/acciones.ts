@@ -114,6 +114,45 @@ export async function cambiarEstadoEncuesta(
   refresh();
 }
 
+export type ResultadoBloqueo = { ok: true } | { ok: false; error: string };
+
+/**
+ * Bloquea o desbloquea bloques de la encuesta (B02). Los votos que había en
+ * ellos no se tocan: solo dejan de contar mientras estén bloqueados.
+ */
+export async function bloquearBloques(
+  idEncuesta: string,
+  bloques: string[],
+  bloquear: boolean,
+): Promise<ResultadoBloqueo> {
+  await obtenerUsuario();
+  if (
+    !esUuid(idEncuesta) ||
+    bloques.length === 0 ||
+    bloques.length > 200 ||
+    !bloques.every(esUuid)
+  )
+    return { ok: false, error: "Cambio no válido." };
+
+  const supabase = await crearClienteServidor();
+  const { error } = bloquear
+    ? await supabase.from("encuesta_bloqueo").upsert(
+        bloques.map((id_bloque) => ({ id_encuesta: idEncuesta, id_bloque })),
+        { ignoreDuplicates: true },
+      )
+    : await supabase
+        .from("encuesta_bloqueo")
+        .delete()
+        .eq("id_encuesta", idEncuesta)
+        .in("id_bloque", bloques);
+  if (error)
+    return {
+      ok: false,
+      error: "No se pudo guardar el último cambio. Inténtalo de nuevo.",
+    };
+  return { ok: true };
+}
+
 /** El dueño borra la respuesta de un alumno. */
 export async function borrarRespuesta(formulario: FormData): Promise<void> {
   await obtenerUsuario();

@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Aviso } from "@/components/aviso";
-import { FormularioRespuesta } from "@/components/encuesta/formulario-respuesta";
-import { GrillaHoraria } from "@/components/grilla-horaria";
+import {
+  FormularioRespuesta,
+  VistaRespuesta,
+} from "@/components/encuesta/formulario-respuesta";
 import { normalizarCodigo } from "@/lib/asignaciones/validacion";
 import { obtenerEncuestaPublica } from "@/lib/encuestas/datos";
+import { sinBloqueados } from "@/lib/encuestas/votos";
 import { fechaHora } from "@/lib/fechas";
 
 export const metadata: Metadata = {
@@ -55,6 +58,13 @@ async function Contenido({
       </div>
     );
 
+  // Los votos en bloques bloqueados se conservan, pero el alumno los ve como
+  // bloqueados y no los puede cambiar.
+  const marcados = sinBloqueados(
+    encuesta.respuesta?.bloques ?? [],
+    new Set(encuesta.bloqueados),
+  );
+
   return (
     <>
       <p className="text-muted-foreground mb-2 text-sm font-semibold">
@@ -73,8 +83,9 @@ async function Contenido({
           <FormularioRespuesta
             codigo={encuesta.codigo}
             bloques={encuesta.bloques}
+            bloqueados={encuesta.bloqueados}
             nombre={encuesta.respuesta?.nombre ?? ""}
-            marcados={encuesta.respuesta?.bloques ?? []}
+            marcados={marcados}
             respondidaEn={
               encuesta.respuesta
                 ? fechaHora(encuesta.respuesta.respondidaEn)
@@ -95,10 +106,10 @@ async function Contenido({
               <h2 className="text-lg font-bold">
                 Respuesta de {encuesta.respuesta.nombre}
               </h2>
-              <GrillaHoraria
+              <VistaRespuesta
                 bloques={encuesta.bloques}
-                titulo="Tu respuesta"
-                seleccionados={new Set(encuesta.respuesta.bloques)}
+                bloqueados={encuesta.bloqueados}
+                marcados={marcados}
               />
             </section>
           )}

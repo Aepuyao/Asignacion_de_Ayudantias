@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import { obtenerUsuario } from "@/lib/auth/usuario";
-import type { Bloque } from "@/lib/asignaciones/datos";
+import { listarBloques, type Bloque } from "@/lib/asignaciones/datos";
 import { esCodigo, esUuid } from "@/lib/asignaciones/validacion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { nombreCookie } from "./validacion";
+import type { Voto } from "./votos";
 
 /**
  * Lecturas de encuestas (B01). Las del dueño pasan por RLS con su sesión; la
@@ -118,12 +119,52 @@ export async function listarRespuestas(
   }));
 }
 
+export interface BloquesEncuesta {
+  bloques: Bloque[];
+  bloqueados: string[];
+  /** Votos de todas las respuestas, también en bloques bloqueados. */
+  votos: Voto[];
+}
+
+/** Bloques, bloqueos y votos de una encuesta propia (RLS). */
+export async function obtenerBloquesEncuesta(
+  encuesta: DetalleEncuesta,
+): Promise<BloquesEncuesta> {
+  const supabase = await crearClienteServidor();
+  const [bloques, bloqueos, votos] = await Promise.all([
+    listarBloques(encuesta.idPlanilla),
+    supabase
+      .from("encuesta_bloqueo")
+      .select("id_bloque")
+      .eq("id_encuesta", encuesta.id),
+    supabase
+      .from("respuesta_bloque")
+      .select("id_respuesta, id_bloque")
+      .eq("id_encuesta", encuesta.id),
+  ]);
+  if (bloqueos.error || votos.error)
+    throw new Error("No se pudieron cargar los bloques de la encuesta");
+  return {
+    bloques,
+    bloqueados: bloqueos.data.map((b) => b.id_bloque as string),
+    votos: votos.data.map((v) => ({
+      idRespuesta: v.id_respuesta as string,
+      idBloque: v.id_bloque as string,
+    })),
+  };
+}
+
 export interface EncuestaPublica {
   codigo: string;
   nombre: string;
   abierta: boolean;
   bloques: Bloque[];
-  /** La respuesta de este navegador, si ya respondió. */
+  /** Bloques en que el ayudante no puede (B02): no se pueden marcar. */
+  bloqueados: string[];
+  /**
+   * La respuesta de este navegador, si ya respondió. Incluye los votos en
+   * bloques que después se bloquearon.
+   */
   respuesta: {
     nombre: string;
     respondidaEn: string;
@@ -141,6 +182,7 @@ interface FilaPublica {
     hora_termino: string;
     etiqueta: string | null;
   }[];
+  bloqueados: string[];
   respuesta: {
     nombre: string;
     respondida_en: string;
@@ -176,6 +218,7 @@ export async function obtenerEncuestaPublica(
       horaTermino: b.hora_termino,
       etiqueta: b.etiqueta,
     })),
+    bloqueados: fila.bloqueados,
     respuesta: fila.respuesta && {
       nombre: fila.respuesta.nombre,
       respondidaEn: fila.respuesta.respondida_en,

@@ -114,6 +114,12 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - El ayudante ve la lista de respuestas con el nombre, cuántos bloques marcó cada alumno y cuándo respondió, y puede borrar una respuesta. Los alumnos nunca ven las respuestas de otros.
 - Cada encuesta acepta hasta 300 respuestas, para limitar el abuso del enlace público.
 
+### Bloqueo de horarios del ayudante (B02)
+
+- En la página de la encuesta, la sección _Bloques_ muestra cuántos alumnos pueden en cada bloque. Con **Bloquear bloques**, el ayudante marca con clic o arrastre los bloques en que no puede; cada cambio se guarda al instante y, si falla, se deshace con un aviso.
+- Antes de bloquear bloques que ya tienen votos, se advierte cuántos alumnos los marcaron. Esos votos no se borran: dejan de contar mientras el bloque esté bloqueado y vuelven a contar al desbloquearlo.
+- El alumno ve los bloques bloqueados deshabilitados ("El ayudante no puede") y no los puede marcar, ni con clic, ni con arrastre, ni con teclado. La base de datos rechaza votos en bloques bloqueados y, al editar una respuesta, conserva los votos que el alumno tenía en bloques que después se bloquearon.
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
@@ -159,7 +165,7 @@ Para agregar componentes de shadcn/ui: `npx shadcn@latest add <componente>`.
 
 ## Base de datos
 
-El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_bloque` (disponibilidad por bloque), `seleccion_horario`, `resultado`, `exclusion` (quitas manuales), `aviso` (pedidos de disponibilidad, del encargado o del sistema), y `encuesta`, `respuesta` y `respuesta_bloque` (encuestas para alumnos, B01). Los alumnos sin cuenta no acceden a las tablas: usan las funciones de encuestas de la tabla de abajo.
+El esquema está en [supabase/migrations/](supabase/migrations/): tablas, reglas, funciones y políticas de acceso (RLS). Las tablas son `usuario`, `planilla`, `bloque`, `asignacion`, `horario`, `seleccion`, `seleccion_bloque` (disponibilidad por bloque), `seleccion_horario`, `resultado`, `exclusion` (quitas manuales), `aviso` (pedidos de disponibilidad, del encargado o del sistema), y `encuesta`, `respuesta`, `respuesta_bloque` y `encuesta_bloqueo` (encuestas para alumnos, B01 y B02). Los alumnos sin cuenta no acceden a las tablas: usan las funciones de encuestas de la tabla de abajo.
 
 La planilla predefinida **USM** (id `00000000-0000-4000-8000-000000000001`) trae los bloques de lunes a viernes, de 1-2 a 15-16, sin el bloque 7-8 los martes y jueves.
 
