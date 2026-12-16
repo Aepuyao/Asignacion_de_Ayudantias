@@ -120,6 +120,14 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - Antes de bloquear bloques que ya tienen votos, se advierte cuántos alumnos los marcaron. Esos votos no se borran: dejan de contar mientras el bloque esté bloqueado y vuelven a contar al desbloquearlo.
 - El alumno ve los bloques bloqueados deshabilitados ("El ayudante no puede") y no los puede marcar, ni con clic, ni con arrastre, ni con teclado. La base de datos rechaza votos en bloques bloqueados y, al editar una respuesta, conserva los votos que el alumno tenía en bloques que después se bloquearon.
 
+### Mapa de calor en tiempo real (B03)
+
+- La sección _Mapa de disponibilidad_ de la encuesta muestra en cada bloque cuántos alumnos pueden (por ejemplo, "7 de 12") y un color cuya intensidad es proporcional a esa fracción, en cuatro niveles con leyenda. Los bloques sin votos se ven neutros y los bloqueados no muestran conteo ni color. El texto tiene contraste de al menos 4,5:1 en tema claro y oscuro.
+- El ayudante elige un bloque para ver los nombres de quienes pueden y de quienes no.
+- El alumno alterna entre _Mi respuesta_ y _Mapa de disponibilidad_; el mapa muestra solo cantidades, nunca nombres.
+- **En vivo:** cuando cambia una respuesta, un bloqueo o el estado de la encuesta, un trigger avisa por Supabase Realtime (`realtime.send`) en el canal público `encuesta:CODIGO`. El aviso no trae datos: cada página vuelve a pedir al servidor lo que puede ver. Al conectarse o reconectarse también se recarga, para no perder cambios. La página indica si está conectada.
+- Requiere que Supabase Realtime acepte canales públicos (_Realtime › Settings_, activado por defecto).
+
 ## Herramientas
 
 Stack seleccionado para construir una aplicación atractiva, rápida y dinámica:
@@ -202,6 +210,7 @@ Funciones disponibles para la aplicación:
 | `bajar_cupo(id_horario)`                                          | Quita un cupo a un horario (T23; la aplicación ya no la usa)                                            |
 | `ver_encuesta(codigo, token)`                                     | Encuesta para el alumno: nombre, estado, bloques y su propia respuesta (sin sesión)                     |
 | `responder_encuesta(codigo, token, nombre, bloques)`              | Crea o reemplaza la respuesta del alumno y devuelve su token (sin sesión)                               |
+| `mapa_encuesta(codigo)`                                           | Total de respuestas y votos por bloque, sin bloqueados ni nombres (sin sesión, B03)                     |
 | `borrar_respuesta_encuesta(codigo, token)`                        | El alumno borra su respuesta mientras la encuesta está abierta (sin sesión)                             |
 
 ## Integración continua y despliegue

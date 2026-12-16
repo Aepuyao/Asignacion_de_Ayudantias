@@ -1,23 +1,27 @@
 "use client";
 
 import { Check, LoaderCircle, Trash2 } from "lucide-react";
+import { cn } from "cn";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Aviso } from "@/components/aviso";
 import { Campo } from "@/components/campo";
 import { Confirmar } from "@/components/confirmar";
 import {
   GrillaHoraria,
+  LeyendaCalor,
   LeyendaGrilla,
   type EstadoCelda,
   type MuestraLeyenda,
 } from "@/components/grilla-horaria";
 import type { Bloque } from "@/lib/asignaciones/datos";
+import type { MapaEncuesta } from "@/lib/encuestas/datos";
 import { borrarMiRespuesta, guardarRespuesta } from "@/lib/encuestas/respuesta";
 import {
   errorNombreAlumno,
   LARGO_MAXIMO_NOMBRE_ALUMNO,
   normalizarNombre,
 } from "@/lib/encuestas/validacion";
+import { nivelCalor, textoConteo } from "@/lib/encuestas/votos";
 
 interface Props {
   codigo: string;
@@ -33,6 +37,8 @@ interface Props {
   marcados: string[];
   /** Fecha formateada de la respuesta guardada, o null si no hay. */
   respondidaEn: string | null;
+  /** Cuántos pueden en cada bloque, sin nombres (B03). */
+  mapa: MapaEncuesta;
 }
 
 /**
@@ -66,7 +72,16 @@ export function FormularioRespuesta({
   nombre: nombreGuardado,
   marcados: marcadosGuardados,
   respondidaEn: respondidaInicial,
+  mapa,
 }: Props) {
+  const [vista, setVista] = useState<"respuesta" | "mapa">("respuesta");
+  // Los bloqueados pueden cambiar en vivo (B03): lo marcado en ellos no se
+  // muestra ni se envía; la base de datos conserva esos votos.
+  const conjuntoBloqueados = useMemo(() => new Set(bloqueados), [bloqueados]);
+  const bloqueadosActuales = useRef(conjuntoBloqueados);
+  useEffect(() => {
+    bloqueadosActuales.current = conjuntoBloqueados;
+  }, [conjuntoBloqueados]);
   const [nombre, setNombre] = useState(nombreGuardado);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(
     () => new Set(marcadosGuardados),
@@ -101,7 +116,12 @@ export function FormularioRespuesta({
     if (enCurso.current) return;
 
     for (;;) {
-      const { nombre, marcados } = actual.current;
+      const { nombre } = actual.current;
+      const marcados = new Set(
+        [...actual.current.marcados].filter(
+          (id) => !bloqueadosActuales.current.has(id),
+        ),
+      );
       const enviada = clave(nombre, marcados);
       if (enviada === ultimoGuardado.current) {
         setGuardado("listo");
@@ -216,7 +236,11 @@ export function FormularioRespuesta({
 
   const estadoBloqueo = useEstadoBloqueo(bloqueados);
 
-  const n = marcados.size;
+  const visibles = useMemo(
+    () => new Set([...marcados].filter((id) => !conjuntoBloqueados.has(id))),
+    [marcados, conjuntoBloqueados],
+  );
+  const n = visibles.size;
   return (
     <div className="flex flex-col gap-6">
       <div className="max-w-md">
@@ -243,23 +267,61 @@ export function FormularioRespuesta({
       </div>
 
       <section className="flex flex-col gap-4" aria-labelledby="bloques-titulo">
-        <div>
-          <h2 id="bloques-titulo" className="text-lg font-bold">
-            ¿Cuándo puedes?
-          </h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Haz clic en un bloque para marcarlo; con el mouse puedes arrastrar
-            para marcar varios. Cada cambio se guarda solo.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="bloques-titulo" className="text-lg font-bold">
+              {vista === "respuesta"
+                ? "¿Cuándo puedes?"
+                : "¿Cuándo pueden los demás?"}
+            </h2>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {vista === "respuesta"
+                ? "Haz clic en un bloque para marcarlo; con el mouse puedes arrastrar para marcar varios. Cada cambio se guarda solo."
+                : "Cuántos alumnos pueden en cada bloque, contando las respuestas guardadas. No se muestran nombres."}
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Qué mostrar"
+            className="bg-muted flex rounded-lg p-1"
+          >
+            {(
+              [
+                ["respuesta", "Mi respuesta"],
+                ["mapa", "Mapa de disponibilidad"],
+              ] as const
+            ).map(([id, texto]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={vista === id}
+                onClick={() => setVista(id)}
+                className={cn(
+                  "focus-visible:outline-ring h-10 rounded-md px-3 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2",
+                  vista === id
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
         </div>
-        <GrillaHoraria
-          bloques={bloques}
-          titulo="Bloques en que puedes ir a ayudantía"
-          estado={estadoBloqueo}
-          seleccionados={marcados}
-          onSeleccionar={seleccionar}
-        />
-        <LeyendaGrilla items={leyenda(bloqueados.length > 0, true)} />
+        {vista === "respuesta" ? (
+          <>
+            <GrillaHoraria
+              bloques={bloques}
+              titulo="Bloques en que puedes ir a ayudantía"
+              estado={estadoBloqueo}
+              seleccionados={visibles}
+              onSeleccionar={seleccionar}
+            />
+            <LeyendaGrilla items={leyenda(bloqueados.length > 0, true)} />
+          </>
+        ) : (
+          <MapaAlumno bloques={bloques} bloqueados={bloqueados} mapa={mapa} />
+        )}
       </section>
 
       <div className="bg-background/95 sticky bottom-0 -mx-4 flex flex-col gap-3 border-t px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-5">
@@ -394,6 +456,58 @@ export function VistaRespuesta({
         seleccionados={seleccionados}
       />
       <LeyendaGrilla items={leyenda(bloqueados.length > 0, false)} />
+    </>
+  );
+}
+
+/** Mapa de calor para el alumno: cantidades, nunca nombres (B03). */
+function MapaAlumno({
+  bloques,
+  bloqueados,
+  mapa,
+}: {
+  bloques: Bloque[];
+  bloqueados: string[];
+  mapa: MapaEncuesta;
+}) {
+  const conjunto = useMemo(() => new Set(bloqueados), [bloqueados]);
+  const estado = useCallback(
+    (b: Bloque): EstadoCelda => {
+      if (conjunto.has(b.id))
+        return { deshabilitada: true, texto: TEXTO_BLOQUEADO };
+      if (mapa.total === 0) return {};
+      const n = mapa.conteos[b.id] ?? 0;
+      const nivel = nivelCalor(n, mapa.total);
+      return {
+        texto: textoConteo(n, mapa.total),
+        calor: nivel === 0 ? undefined : nivel,
+      };
+    },
+    [conjunto, mapa],
+  );
+  return (
+    <>
+      {mapa.total === 0 && (
+        <p className="text-muted-foreground text-sm">
+          Aún no hay respuestas guardadas.
+        </p>
+      )}
+      <GrillaHoraria
+        bloques={bloques}
+        titulo="Mapa de disponibilidad de los alumnos"
+        estado={estado}
+      />
+      <div className="flex flex-col gap-2">
+        {mapa.total > 0 && <LeyendaCalor />}
+        <LeyendaGrilla
+          items={[
+            ...(bloqueados.length > 0
+              ? [{ muestra: "atenuado" as const, texto: TEXTO_BLOQUEADO }]
+              : []),
+            { muestra: "libre", texto: "Bloque libre" },
+          ]}
+        />
+      </div>
     </>
   );
 }

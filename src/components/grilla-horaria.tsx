@@ -31,7 +31,20 @@ export interface EstadoCelda {
   deshabilitada?: boolean;
   /** Destacada con un contorno, por ejemplo el bloque que se está editando. */
   resaltada?: boolean;
+  /** Mapa de calor (B03): de 1 (pocos votos) a 4 (casi todos). */
+  calor?: 1 | 2 | 3 | 4;
 }
+
+/**
+ * Colores del mapa de calor. El texto tiene contraste de al menos 4,5:1 en
+ * los dos temas: en el nivel 3 el texto es oscuro también en tema oscuro.
+ */
+const CLASES_CALOR: Record<1 | 2 | 3 | 4, string> = {
+  1: "bg-primary/15 border-primary/30 border",
+  2: "bg-primary/40 border-primary/50 border",
+  3: "bg-primary/70 dark:text-primary-foreground border-primary/70 border",
+  4: "bg-primary text-primary-foreground border-primary border",
+};
 
 interface GrillaHorariaProps<B extends BloqueGrilla> {
   bloques: readonly B[];
@@ -394,7 +407,7 @@ function Celda<B extends BloqueGrilla>({
       </div>
     );
 
-  const { tono = "normal", texto, deshabilitada, resaltada } = estado;
+  const { tono = "normal", texto, deshabilitada, resaltada, calor } = estado;
   const seleccion = modo === "seleccion";
   const etiqueta = [
     `${NOMBRE_DIA[dia]}, ${rangoHoras(bloque.horaInicio, bloque.horaTermino)}`,
@@ -416,13 +429,15 @@ function Celda<B extends BloqueGrilla>({
           ? "bg-card border-primary/60 text-muted-foreground border-2 border-dashed"
           : deshabilitada || tono === "atenuado"
             ? "bg-muted text-muted-foreground"
-            : tono === "exito"
-              ? "bg-primary/15 border-primary/50 border"
-              : tono === "aviso"
-                ? "bg-warning/20 border-warning/70 border"
-                : seleccion
-                  ? "bg-card border-primary/70 border-2"
-                  : "bg-card border",
+            : calor
+              ? CLASES_CALOR[calor]
+              : tono === "exito"
+                ? "bg-primary/15 border-primary/50 border"
+                : tono === "aviso"
+                  ? "bg-warning/20 border-warning/70 border"
+                  : seleccion
+                    ? "bg-card border-primary/70 border-2"
+                    : "bg-card border",
     resaltada && "ring-foreground ring-offset-card ring-2 ring-offset-2",
   );
 
@@ -453,7 +468,10 @@ function Celda<B extends BloqueGrilla>({
             ? "hover:bg-primary/30 cursor-pointer"
             : marcado
               ? "hover:bg-primary/85 cursor-pointer"
-              : "hover:bg-primary/10 cursor-pointer",
+              : calor
+                ? // Sin cambiar el fondo, que daría un texto ilegible.
+                  "hover:border-foreground/60 cursor-pointer"
+                : "hover:bg-primary/10 cursor-pointer",
       )}
     >
       {seleccion && marcado && (
@@ -505,5 +523,32 @@ export function LeyendaGrilla({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Escala del mapa de calor, de pocos a casi todos los votos. */
+export function LeyendaCalor() {
+  const niveles = [
+    { clase: "bg-card border", texto: "Nadie" },
+    { clase: CLASES_CALOR[1], texto: "Hasta 25 %" },
+    { clase: CLASES_CALOR[2], texto: "Hasta 50 %" },
+    { clase: CLASES_CALOR[3], texto: "Hasta 75 %" },
+    { clase: CLASES_CALOR[4], texto: "Más de 75 %" },
+  ];
+  return (
+    <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <span className="text-foreground font-medium">Pueden ir:</span>
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {niveles.map((n) => (
+          <li key={n.texto} className="flex items-center gap-2">
+            <span
+              aria-hidden
+              className={cn("size-4 shrink-0 rounded", n.clase)}
+            />
+            {n.texto}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

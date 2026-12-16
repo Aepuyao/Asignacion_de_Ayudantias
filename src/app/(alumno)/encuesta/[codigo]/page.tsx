@@ -7,7 +7,11 @@ import {
   VistaRespuesta,
 } from "@/components/encuesta/formulario-respuesta";
 import { normalizarCodigo } from "@/lib/asignaciones/validacion";
-import { obtenerEncuestaPublica } from "@/lib/encuestas/datos";
+import { EnVivo } from "@/components/encuesta/en-vivo";
+import {
+  obtenerEncuestaPublica,
+  obtenerMapaPublico,
+} from "@/lib/encuestas/datos";
 import { sinBloqueados } from "@/lib/encuestas/votos";
 import { fechaHora } from "@/lib/fechas";
 
@@ -41,7 +45,10 @@ async function Contenido({
   // La cookie de la respuesta queda en la ruta con el código en mayúsculas.
   if (codigo !== escrito && codigo) redirect(`/encuesta/${codigo}`);
 
-  const encuesta = await obtenerEncuestaPublica(codigo);
+  const [encuesta, mapa] = await Promise.all([
+    obtenerEncuestaPublica(codigo),
+    obtenerMapaPublico(codigo),
+  ]);
   if (!encuesta)
     return (
       <div className="mx-auto max-w-md pt-4 sm:pt-12">
@@ -73,6 +80,7 @@ async function Contenido({
       <h1 className="text-[28px] leading-tight font-bold break-words sm:text-[32px]">
         {encuesta.nombre}
       </h1>
+      <EnVivo codigo={encuesta.codigo} className="mt-2" />
 
       {encuesta.abierta ? (
         <>
@@ -84,6 +92,7 @@ async function Contenido({
             codigo={encuesta.codigo}
             bloques={encuesta.bloques}
             bloqueados={encuesta.bloqueados}
+            mapa={mapa ?? { total: 0, conteos: {} }}
             nombre={encuesta.respuesta?.nombre ?? ""}
             marcados={marcados}
             respondidaEn={

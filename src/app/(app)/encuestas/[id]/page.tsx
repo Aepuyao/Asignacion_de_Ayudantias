@@ -9,6 +9,7 @@ import { Confirmar } from "@/components/confirmar";
 import { Copiar } from "@/components/copiar";
 import { BotonEstado } from "@/components/encuesta/boton-estado";
 import { EditorBloqueos } from "@/components/encuesta/editor-bloqueos";
+import { EnVivo } from "@/components/encuesta/en-vivo";
 import { EstadoEncuesta } from "@/components/encuesta/estado-encuesta";
 import { RutaNavegacion } from "@/components/ruta-navegacion";
 import { buttonVariants } from "@/components/ui/button";
@@ -60,6 +61,7 @@ async function Contenido({
             {encuesta.nombre}
           </h1>
           <p className="text-muted-foreground">Planilla {encuesta.planilla}</p>
+          <EnVivo codigo={encuesta.codigo} />
         </div>
         <div className="flex flex-wrap gap-2">
           <BotonEstado id={encuesta.id} abierta={encuesta.abierta} />
@@ -95,14 +97,17 @@ async function Contenido({
 }
 
 async function Bloques({ encuesta }: { encuesta: DetalleEncuesta }) {
-  const { bloques, bloqueados, votos } = await obtenerBloquesEncuesta(encuesta);
+  const [{ bloques, bloqueados, votos }, respuestas] = await Promise.all([
+    obtenerBloquesEncuesta(encuesta),
+    listarRespuestas(encuesta.id),
+  ]);
   return (
     <EditorBloqueos
       idEncuesta={encuesta.id}
       bloques={bloques}
       bloqueados={bloqueados}
       votos={votos}
-      respuestas={encuesta.respuestas}
+      respuestas={respuestas.map((r) => ({ id: r.id, nombre: r.nombre }))}
     />
   );
 }
