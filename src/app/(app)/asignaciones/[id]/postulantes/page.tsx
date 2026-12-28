@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { UserMinus } from "lucide-react";
@@ -119,7 +120,13 @@ async function Participantes({
               className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4"
             >
               <div className="min-w-0 flex-1 basis-56">
-                <p className="truncate font-medium">{p.nombre || p.email}</p>
+                <Link
+                  href={`/asignaciones/${asignacion.id}/postulantes/${p.idSeleccion}`}
+                  className="hover:text-primary focus-visible:outline-ring block truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2"
+                >
+                  {p.nombre || p.email}
+                  <span className="sr-only">: ver detalle</span>
+                </Link>
                 <p className="text-muted-foreground truncate text-sm">
                   {p.email}
                 </p>

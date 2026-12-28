@@ -147,6 +147,13 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - Un bloque con horarios, de cualquier asignación, solo puede cambiar su etiqueta: no se mueve ni se borra. Si solo tiene disponibilidad marcada o votos de encuestas, se puede mover o borrar tras confirmar, indicando cuántas marcas y votos se afectan. Al borrarlo, también sale de los avisos que lo pedían.
 - Una planilla se puede eliminar solo si ninguna asignación ni encuesta la usa, aunque sea de otra persona (un participante puede usar la planilla de la asignación a la que se unió).
 
+### Detalle de cada postulante (B07)
+
+- En _Postulantes_, el nombre de cada participante abre su detalle (`/asignaciones/ID/postulantes/SELECCION`): nombre, correo, máximo de ayudantías, fecha de su última respuesta y cuántas ayudantías tiene.
+- Sus bloques se muestran en la grilla y en una lista ordenada por día y hora, cada uno una sola vez aunque tenga varios horarios. Se distinguen los bloques con horarios, los marcados sin horario ("si se necesita") y aquellos en que quedó asignado (tentativos antes de generar, con los ajustes manuales indicados, incluso fuera de su disponibilidad).
+- Si no ha respondido o desmarcó todo, se indica. El detalle es de solo lectura y se lee al cargar la página, así que muestra los cambios al volver a abrirlo.
+- Solo lo ve el encargado: un participante que entra por la URL vuelve a su vista, y RLS no le entrega la disponibilidad de otros.
+
 ## Versiones
 
 | Versión                                                                       | Fecha       | Contenido                                                                                                                                |
@@ -155,7 +162,7 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 | [V1.1](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.1) | 16 dic 2026 | Cambios según los profesores entrevistados: asignación en línea, vista del postulante, avisos automáticos y reporte con planes (T20–T26) |
 | [V1.2](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.2) | 27 dic 2026 | Encuestas para alumnos sin cuenta, bloqueo de bloques, mapa de calor en tiempo real y sugerencias de horario (B01–B04)                   |
 
-En `main`, para la próxima versión: planillas propias (B05). Pendiente: ver el detalle de los bloques de cada postulante (B07). El perfil de usuario (B06) queda para la versión 3.
+En `main`, para la próxima versión: planillas propias (B05) y detalle de cada postulante (B07). El perfil de usuario (B06) queda para la versión 3.
 
 ## Herramientas
 
