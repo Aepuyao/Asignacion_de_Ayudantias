@@ -8,6 +8,7 @@ import { cn } from "cn";
 const SECCIONES = [
   { href: "/asignaciones", texto: "Asignaciones" },
   { href: "/encuestas", texto: "Encuestas" },
+  { href: "/planillas", texto: "Planillas" },
 ] as const;
 
 /**
