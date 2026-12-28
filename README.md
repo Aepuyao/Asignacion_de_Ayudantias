@@ -163,8 +163,9 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 | [V1.1](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.1) | 16 dic 2026 | Cambios según los profesores entrevistados: asignación en línea, vista del postulante, avisos automáticos y reporte con planes (T20–T26) |
 | [V1.2](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.2) | 27 dic 2026 | Encuestas para alumnos sin cuenta, bloqueo de bloques, mapa de calor en tiempo real y sugerencias de horario (B01–B04)                   |
 | [V1.3](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.3) | 28 dic 2026 | Planillas de bloques propias y detalle de cada postulante (B05, B07)                                                                     |
+| [V1.4](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.4) | 28 dic 2026 | Guardar la asignación con PDF e indicador de cobertura                                                                                   |
 
-En `main`, para la próxima versión: guardar la asignación con PDF e indicador de cobertura. Pendiente: la validación con usuarios reales (T18). El perfil de usuario (B06) queda para la versión 3.
+Pendiente: la validación con usuarios reales (T18). El perfil de usuario (B06) queda para la versión 3.
 
 ## Herramientas
 
