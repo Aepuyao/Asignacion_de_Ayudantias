@@ -59,26 +59,27 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 ### Disponibilidad (T11)
 
 - El participante marca en la grilla los bloques en que puede hacer ayudantía; marcar un bloque lo deja disponible para todos sus horarios. Cada cambio se guarda al instante y, si falla, se deshace con un aviso.
-- Cada bloque muestra sus cupos y cuántos participantes lo marcaron (por ejemplo, "2 cupos · 3 postulantes"). Después de generar, los bloques en que el participante quedó dicen "Elegido" y se destacan con un contorno.
+- Cada bloque muestra sus cupos y cuántos participantes lo marcaron (por ejemplo, "2 cupos · 3 postulantes"). Después de que el encargado guarda la asignación, los bloques en que el participante quedó dicen "Elegido" y se destacan con un contorno.
 - También se pueden marcar bloques sin horario (con borde punteado): le dicen al encargado que la persona podría hacer ayudantía ahí si se necesita. Si el encargado agrega un horario a un bloque ya marcado, quienes lo marcaron quedan disponibles para el horario nuevo.
 - En _Postulantes_, el encargado ve cuántos participantes respondieron, cuántos bloques marcó cada uno y cuándo, y define el máximo de ayudantías de cada participante (de 1 a 6).
 
-### Generar la asignación (T13)
+### Guardar la asignación y cobertura (T13)
 
-- En la pestaña _Resultados_, el encargado genera la asignación con un clic. Desde ese momento los participantes ven sus horarios. Mientras tanto, la asignación ya se va armando sola (ver _Asignación en línea_).
-- Solo el encargado puede generarla. Volver a generar pide confirmación, recalcula a partir de la asignación actual (nadie pierde lo que tenía) y mantiene los ajustes manuales, que el algoritmo recibe como asignaciones fijas.
-- El panel muestra los cupos cubiertos, cuándo se generó y avisa si algún participante cambió su disponibilidad después.
+- La asignación se arma sola (ver _Asignación en línea_), así que no hay que generarla. En _Resultados_, el encargado la **guarda** cuando está conforme: desde ese momento los participantes ven sus horarios, y se descarga un **PDF** con los ayudantes de cada horario. Después sigue ajustándose sola sin quitarle ayudantías a nadie; **Guardar de nuevo** actualiza la fecha y vuelve a descargar el PDF.
+- **Descargar PDF** está disponible siempre. El PDF ([src/lib/pdf/](src/lib/pdf/), con [@react-pdf/renderer](https://react-pdf.org)) trae la cobertura, una tabla por horario con los nombres de los ayudantes (marcando los ajustes manuales y los cupos sin cubrir) y la carga de cada ayudante. Antes de guardar dice "Tentativa". Se genera al pedirlo en `/asignaciones/ID/resultados/pdf`, solo para el encargado, y no se guarda en el servidor.
+- _Horarios_ y _Resultados_ muestran la **cobertura**: porcentaje y barra de cupos cubiertos ("85 % · 17 de 20 cupos cubiertos"). Al llegar al 100 % aparece "Asignación completa". El porcentaje se redondea hacia abajo, así que nunca dice 100 % si falta un cupo.
+- El panel indica cuándo se guardó y avisa si algún participante cambió su disponibilidad después. En la base de datos la fecha sigue siendo `asignacion.generada_en`.
 
 ### Resultados (T14)
 
 - **Encargado:** la pestaña _Resultados_ muestra, por horario, quiénes quedaron, los cupos asignados y su estado. Los horarios sin cubrir se destacan en ámbar con cuántos cupos faltan, y al costado está la carga de cada ayudante respecto de su máximo. En celular se ve una tarjeta por horario.
 - **Participante:** la pestaña _Tus ayudantías_ lista los horarios que le tocaron (solo ve los suyos) y ofrece escribirle al encargado si no puede en alguno.
-- _Mis asignaciones_ indica en cada tarjeta si la asignación ya se generó.
+- _Mis asignaciones_ indica en cada tarjeta si la asignación ya se guardó.
 
 ### Ajustes manuales (T15)
 
-- En _Resultados_, cada horario tiene un botón **Ajustar** que abre un diálogo para quitar a quienes quedaron o agregar a otros participantes. Lo agregado queda marcado como manual y se mantiene al regenerar.
-- Quien se quita no vuelve a ese horario al regenerar, salvo que el encargado lo agregue de nuevo.
+- En _Resultados_, cada horario tiene un botón **Ajustar** que abre un diálogo para quitar a quienes quedaron o agregar a otros participantes. Lo agregado queda marcado como manual y se mantiene cuando la asignación se recalcula.
+- Quien se quita no vuelve a ese horario cuando la asignación se recalcula, salvo que el encargado lo agregue de nuevo.
 - Al agregar se advierten los conflictos: tope con otro horario, horario no marcado como disponible, máximo de ayudantías alcanzado, persona quitada antes o cupos ya completos. Son solo avisos; lo único que se impide es poner a alguien en dos horarios del mismo bloque.
 
 ### Asignación en línea (T20–T22)
@@ -150,7 +151,7 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 ### Detalle de cada postulante (B07)
 
 - En _Postulantes_, el nombre de cada participante abre su detalle (`/asignaciones/ID/postulantes/SELECCION`): nombre, correo, máximo de ayudantías, fecha de su última respuesta y cuántas ayudantías tiene.
-- Sus bloques se muestran en la grilla y en una lista ordenada por día y hora, cada uno una sola vez aunque tenga varios horarios. Se distinguen los bloques con horarios, los marcados sin horario ("si se necesita") y aquellos en que quedó asignado (tentativos antes de generar, con los ajustes manuales indicados, incluso fuera de su disponibilidad).
+- Sus bloques se muestran en la grilla y en una lista ordenada por día y hora, cada uno una sola vez aunque tenga varios horarios. Se distinguen los bloques con horarios, los marcados sin horario ("si se necesita") y aquellos en que quedó asignado (tentativos antes de guardar la asignación, con los ajustes manuales indicados, incluso fuera de su disponibilidad).
 - Si no ha respondido o desmarcó todo, se indica. El detalle es de solo lectura y se lee al cargar la página, así que muestra los cambios al volver a abrirlo.
 - Solo lo ve el encargado: un participante que entra por la URL vuelve a su vista, y RLS no le entrega la disponibilidad de otros.
 
@@ -163,7 +164,7 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 | [V1.2](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.2) | 27 dic 2026 | Encuestas para alumnos sin cuenta, bloqueo de bloques, mapa de calor en tiempo real y sugerencias de horario (B01–B04)                   |
 | [V1.3](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.3) | 28 dic 2026 | Planillas de bloques propias y detalle de cada postulante (B05, B07)                                                                     |
 
-Pendiente: la validación con usuarios reales (T18). El perfil de usuario (B06) queda para la versión 3.
+En `main`, para la próxima versión: guardar la asignación con PDF e indicador de cobertura. Pendiente: la validación con usuarios reales (T18). El perfil de usuario (B06) queda para la versión 3.
 
 ## Herramientas
 
@@ -237,7 +238,7 @@ Funciones disponibles para la aplicación:
 | `marcar_bloques(id_asignacion, bloques, marcar)`                  | Marca o desmarca bloques completos en la disponibilidad del usuario                                     |
 | `guardar_asignacion(id_asignacion, resultados)`                   | Reemplaza los resultados automáticos desde cero (la aplicación ya usa `guardar_en_linea`)               |
 | `agregar_ayudante(id_horario, id_seleccion)`                      | Agrega a una persona a un horario como ajuste manual                                                    |
-| `quitar_ayudante(id_horario, id_seleccion)`                       | Quita a una persona de un horario y evita que vuelva al regenerar                                       |
+| `quitar_ayudante(id_horario, id_seleccion)`                       | Quita a una persona de un horario y evita que vuelva al recalcular                                      |
 | `resumen_bloques(id_asignacion)`                                  | Cupos y cantidad de postulantes por bloque, sin revelar quiénes marcaron                                |
 | `entrada_en_linea(id_asignacion)`                                 | Datos (solo ids) para recalcular la asignación en línea                                                 |
 | `guardar_en_linea(id_asignacion, version, resultados, avisos)`    | Guarda la asignación en línea, si nadie guardó entremedio y es válida, junto con los avisos del sistema |

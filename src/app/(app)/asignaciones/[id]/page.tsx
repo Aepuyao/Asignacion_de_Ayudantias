@@ -8,7 +8,7 @@ import {
 } from "@/components/asignacion/encabezado";
 import { EditorDisponibilidad } from "@/components/asignacion/editor-disponibilidad";
 import { EditorHorarios } from "@/components/asignacion/editor-horarios";
-import { PanelGenerar } from "@/components/asignacion/panel-generar";
+import { IndicadorCobertura } from "@/components/asignacion/indicador-cobertura";
 import { Aviso } from "@/components/aviso";
 import { listarBloques, obtenerAsignacion } from "@/lib/asignaciones/datos";
 import { obtenerMiDisponibilidad } from "@/lib/disponibilidad/datos";
@@ -68,7 +68,7 @@ async function Contenido({
         />
         {disponibilidad.generada && (
           <Aviso tipo="aviso" className="mb-6">
-            <strong>El encargado ya generó la asignación.</strong> Puedes seguir
+            <strong>El encargado ya guardó la asignación.</strong> Puedes seguir
             cambiando tus bloques: el encargado verá que cambiaste tu
             disponibilidad.{" "}
             <Link
@@ -119,15 +119,25 @@ async function Contenido({
           </>
         }
       />
-      <PanelGenerar
-        idAsignacion={asignacion.id}
-        estado={generacion}
-        generadaEn={
-          generacion.generadaEn ? fechaHora(generacion.generadaEn) : null
-        }
-        hayHorarios={horarios.length > 0}
-        irAResultados
-      />
+      <section
+        aria-label="Cobertura de la asignación"
+        className="bg-card mb-6 flex flex-col gap-3 rounded-xl border p-5"
+      >
+        <IndicadorCobertura
+          idAsignacion={asignacion.id}
+          cuposCubiertos={generacion.cuposCubiertos}
+          cuposTotales={generacion.cuposTotales}
+          guardada={generacion.generadaEn !== null}
+          pagina="horarios"
+        />
+        {generacion.cuposTotales > 0 && (
+          <p className="text-muted-foreground border-t pt-3 text-sm">
+            {generacion.generadaEn
+              ? `Guardada el ${fechaHora(generacion.generadaEn)}: los participantes ven sus horarios.`
+              : "Sin guardar: los participantes todavía no ven sus horarios."}
+          </p>
+        )}
+      </section>
       <EditorHorarios
         idAsignacion={asignacion.id}
         bloques={bloques}

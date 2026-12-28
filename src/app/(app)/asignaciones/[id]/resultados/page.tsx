@@ -12,7 +12,8 @@ import {
   AjustarHorario,
   type OpcionAjuste,
 } from "@/components/asignacion/ajustar-horario";
-import { PanelGenerar } from "@/components/asignacion/panel-generar";
+import { IndicadorCobertura } from "@/components/asignacion/indicador-cobertura";
+import { PanelGuardar } from "@/components/asignacion/panel-guardar";
 import {
   ActualizarReporte,
   ReporteAsignacion,
@@ -129,12 +130,20 @@ async function ResultadosEncargado({
   return (
     <>
       <EncabezadoAsignacion asignacion={asignacion} pestana="resultados" />
-      <PanelGenerar
+      <PanelGuardar
         idAsignacion={asignacion.id}
-        estado={estado}
-        generadaEn={estado.generadaEn ? fechaHora(estado.generadaEn) : null}
+        guardadaEn={estado.generadaEn ? fechaHora(estado.generadaEn) : null}
         hayHorarios={horarios.length > 0}
-      />
+        cambiosDespues={estado.cambiosDespues}
+      >
+        <IndicadorCobertura
+          idAsignacion={asignacion.id}
+          cuposCubiertos={estado.cuposCubiertos}
+          cuposTotales={estado.cuposTotales}
+          guardada={estado.generadaEn !== null}
+          pagina="resultados"
+        />
+      </PanelGuardar>
 
       {horarios.length === 0 ? (
         <div className="bg-card text-muted-foreground rounded-xl border border-dashed p-8 text-center">
@@ -197,7 +206,7 @@ async function ResultadosEncargado({
               Resultado por horario
               {!asignacion.generadaEn && (
                 <span className="text-muted-foreground block text-sm font-normal">
-                  Tentativo: los participantes lo verán cuando generes la
+                  Tentativo: los participantes lo verán cuando guardes la
                   asignación.
                 </span>
               )}
@@ -468,7 +477,7 @@ async function MisAyudantias({
       <EncabezadoAsignacion asignacion={asignacion} pestana="mis-ayudantias" />
       {!asignacion.generadaEn ? (
         <div className="bg-card text-muted-foreground rounded-xl border border-dashed p-8 text-center">
-          El encargado todavía no genera la asignación. Mientras tanto, revisa
+          El encargado todavía no guarda la asignación. Mientras tanto, revisa
           que tu{" "}
           <Link
             href={`/asignaciones/${asignacion.id}`}
