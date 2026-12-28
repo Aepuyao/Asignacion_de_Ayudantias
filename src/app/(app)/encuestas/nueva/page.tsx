@@ -36,6 +36,7 @@ async function Formulario() {
     <FormularioAsignacion
       accion={crearEncuesta}
       planillas={planillas}
+      enlacePlanillas
       ejemploNombre="Por ejemplo: Ayudantía Cálculo I, paralelo 2"
       ayudaPlanilla="Los bloques que tus alumnos podrán marcar. No se puede cambiar después."
       enviar="Crear encuesta"

@@ -36,6 +36,7 @@ async function Formulario() {
     <FormularioAsignacion
       accion={crearAsignacion}
       planillas={planillas}
+      enlacePlanillas
       enviar="Crear asignación"
       enviando="Creando…"
       cancelar="/asignaciones"

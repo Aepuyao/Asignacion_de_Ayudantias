@@ -140,6 +140,13 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - Cada sugerencia muestra los alumnos cubiertos ("11 de 12, 92 %") y quiénes no pueden ir. Al elegirla, sus bloques se destacan en el mapa.
 - Se calculan en el navegador con los datos del mapa ([src/lib/encuestas/sugerencias.ts](src/lib/encuestas/sugerencias.ts)), así que se actualizan solas cuando llegan respuestas o cambian los bloqueos.
 
+### Planillas propias (B05)
+
+- En _Mis planillas_ (en la navegación), el usuario copia una planilla (la USM o una suya) con un nombre propio y la edita: le cambia el nombre, agrega bloques con **Agregar bloque** y, al hacer clic en un bloque, cambia su día, sus horas y su etiqueta, o lo borra. Las planillas propias aparecen al crear o editar una asignación o una encuesta, con un enlace para crear una.
+- Dos bloques del mismo día no se pueden topar (bloques que solo se tocan, sí).
+- Un bloque con horarios, de cualquier asignación, solo puede cambiar su etiqueta: no se mueve ni se borra. Si solo tiene disponibilidad marcada o votos de encuestas, se puede mover o borrar tras confirmar, indicando cuántas marcas y votos se afectan. Al borrarlo, también sale de los avisos que lo pedían.
+- Una planilla se puede eliminar solo si ninguna asignación ni encuesta la usa, aunque sea de otra persona (un participante puede usar la planilla de la asignación a la que se unió).
+
 ## Versiones
 
 | Versión                                                                       | Fecha       | Contenido                                                                                                                                |
@@ -148,7 +155,7 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 | [V1.1](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.1) | 16 dic 2026 | Cambios según los profesores entrevistados: asignación en línea, vista del postulante, avisos automáticos y reporte con planes (T20–T26) |
 | [V1.2](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.2) | 27 dic 2026 | Encuestas para alumnos sin cuenta, bloqueo de bloques, mapa de calor en tiempo real y sugerencias de horario (B01–B04)                   |
 
-Pendiente: copiar y editar planillas propias (B05) y ver el detalle de los bloques de cada postulante (B07). El perfil de usuario (B06) queda para la versión 3.
+En `main`, para la próxima versión: planillas propias (B05). Pendiente: ver el detalle de los bloques de cada postulante (B07). El perfil de usuario (B06) queda para la versión 3.
 
 ## Herramientas
 
@@ -217,6 +224,8 @@ Funciones disponibles para la aplicación:
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `unirse_asignacion(codigo)`                                       | Une al usuario a una asignación con su código                                                           |
 | `copiar_planilla(id_planilla, nombre?)`                           | Copia una planilla y sus bloques como planilla propia                                                   |
+| `mis_planillas()`                                                 | Planillas propias con cuántos bloques tienen y cuántas asignaciones y encuestas las usan (B05)          |
+| `uso_bloques(id_planilla)`                                        | Horarios, marcas de disponibilidad y votos de cada bloque de una planilla propia, solo cantidades (B05) |
 | `marcar_bloques(id_asignacion, bloques, marcar)`                  | Marca o desmarca bloques completos en la disponibilidad del usuario                                     |
 | `guardar_asignacion(id_asignacion, resultados)`                   | Reemplaza los resultados automáticos desde cero (la aplicación ya usa `guardar_en_linea`)               |
 | `agregar_ayudante(id_horario, id_seleccion)`                      | Agrega a una persona a un horario como ajuste manual                                                    |

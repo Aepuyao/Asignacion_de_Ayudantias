@@ -28,6 +28,10 @@ interface Props {
   ayudaPlanilla?: string;
   /** Explicación cuando la planilla está fija. */
   ayudaPlanillaFija?: string;
+  /** Título de la lista de planillas. */
+  etiquetaPlanilla?: string;
+  /** Muestra un enlace a Mis planillas para crear una propia (B05). */
+  enlacePlanillas?: boolean;
   enviar: string;
   enviando: string;
   cancelar: string;
@@ -44,6 +48,8 @@ export function FormularioAsignacion({
   ejemploNombre = "Por ejemplo: Ayudantías Cálculo I",
   ayudaPlanilla = "Los bloques horarios en que se pueden definir las ayudantías.",
   ayudaPlanillaFija = "La asignación ya tiene horarios, así que la planilla no se puede cambiar.",
+  etiquetaPlanilla = "Planilla de bloques",
+  enlacePlanillas = false,
   enviar,
   enviando,
   cancelar,
@@ -72,7 +78,7 @@ export function FormularioAsignacion({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-base font-medium">
-          Planilla de bloques
+          {etiquetaPlanilla}
         </legend>
         <p className="text-muted-foreground -mt-1 text-sm">
           {planillaFija ? ayudaPlanillaFija : ayudaPlanilla}
@@ -106,6 +112,18 @@ export function FormularioAsignacion({
         </div>
         {estado.errores?.planilla && (
           <p className="text-destructive text-sm">{estado.errores.planilla}</p>
+        )}
+        {enlacePlanillas && !planillaFija && (
+          <p className="text-muted-foreground text-sm">
+            ¿Tu horario no calza?{" "}
+            <Link
+              href="/planillas/nueva"
+              className="text-primary font-medium underline underline-offset-4"
+            >
+              Copia una planilla y ajusta sus bloques
+            </Link>
+            .
+          </p>
         )}
       </fieldset>
 

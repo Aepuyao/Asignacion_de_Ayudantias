@@ -65,6 +65,7 @@ async function Contenido({
       <FormularioAsignacion
         accion={editarAsignacion}
         planillas={opciones}
+        enlacePlanillas
         id={asignacion.id}
         nombre={asignacion.nombre}
         planilla={asignacion.idPlanilla}
