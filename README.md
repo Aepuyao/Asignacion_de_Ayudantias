@@ -4,6 +4,7 @@ Proyecto para facilitar la asignación y coordinación de horarios de ayudantía
 
 - **Aplicación:** [asignaciondeayudantias.vercel.app](https://asignaciondeayudantias.vercel.app)
 - **Guía de uso:** [wiki › Guía de uso](https://github.com/Aepuyao/Asignacion_de_Ayudantias/wiki/Guia-de-Uso)
+- **Encuesta de opinión:** [formulario de Google](https://docs.google.com/forms/d/e/1FAIpQLSeRrOkQav1kaYvOokyofme5PNgLLKmJ-T3f8IvRQj9Llzy4vw/viewform) (menos de 2 minutos; cuéntanos qué te pareció la página)
 - **Documentación técnica:** [wiki](https://github.com/Aepuyao/Asignacion_de_Ayudantias/wiki) (modelo de datos, algoritmo de asignación y diseño de interfaz)
 
 ## ¿De qué trata?
