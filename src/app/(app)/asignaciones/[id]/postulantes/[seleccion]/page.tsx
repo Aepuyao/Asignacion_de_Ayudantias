@@ -93,7 +93,7 @@ async function Contenido({
       )}
       {!generada && postulante.asignadas > 0 && (
         <p className="text-muted-foreground mb-6">
-          La asignación todavía no se genera: los horarios asignados son
+          La asignación todavía no se guarda: los horarios asignados son
           tentativos y {nombre} aún no los ve.
         </p>
       )}

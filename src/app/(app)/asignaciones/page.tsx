@@ -73,11 +73,13 @@ async function ListaAsignaciones() {
               {a.generadaEn ? (
                 <span className="text-primary font-semibold">
                   {a.rol === "encargado"
-                    ? "Asignación generada"
+                    ? "Asignación guardada"
                     : "Ya tienes resultado"}
                 </span>
+              ) : a.rol === "encargado" ? (
+                "Sin guardar"
               ) : (
-                "Sin generar"
+                "Aún sin resultados"
               )}
             </p>
             <p className="text-muted-foreground mt-auto text-sm">

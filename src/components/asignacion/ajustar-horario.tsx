@@ -110,8 +110,8 @@ export function AjustarHorario({
           )}
           {asignados.length > 0 && (
             <p className="text-muted-foreground text-xs">
-              Quien quites no vuelve a este horario al regenerar, salvo que lo
-              agregues de nuevo.
+              Quien quites no vuelve a este horario cuando se recalcule, salvo
+              que lo agregues de nuevo.
             </p>
           )}
         </section>
