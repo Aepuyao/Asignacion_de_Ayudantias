@@ -2,6 +2,10 @@
 
 Proyecto para facilitar la asignación y coordinación de horarios de ayudantía al inicio de cada semestre.
 
+- **Aplicación:** [asignaciondeayudantias.vercel.app](https://asignaciondeayudantias.vercel.app)
+- **Guía de uso:** [wiki › Guía de uso](https://github.com/Aepuyao/Asignacion_de_Ayudantias/wiki/Guia-de-Uso)
+- **Documentación técnica:** [wiki](https://github.com/Aepuyao/Asignacion_de_Ayudantias/wiki) (modelo de datos, algoritmo de asignación y diseño de interfaz)
+
 ## ¿De qué trata?
 
 El proyecto busca resolver dos situaciones:
@@ -116,7 +120,7 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 
 ### Bloqueo de horarios del ayudante (B02)
 
-- En la página de la encuesta, la sección _Bloques_ muestra cuántos alumnos pueden en cada bloque. Con **Bloquear bloques**, el ayudante marca con clic o arrastre los bloques en que no puede; cada cambio se guarda al instante y, si falla, se deshace con un aviso.
+- En la página de la encuesta, la sección _Mapa de disponibilidad_ muestra cuántos alumnos pueden en cada bloque. Con **Bloquear bloques**, el ayudante marca con clic o arrastre los bloques en que no puede; cada cambio se guarda al instante y, si falla, se deshace con un aviso.
 - Antes de bloquear bloques que ya tienen votos, se advierte cuántos alumnos los marcaron. Esos votos no se borran: dejan de contar mientras el bloque esté bloqueado y vuelven a contar al desbloquearlo.
 - El alumno ve los bloques bloqueados deshabilitados ("El ayudante no puede") y no los puede marcar, ni con clic, ni con arrastre, ni con teclado. La base de datos rechaza votos en bloques bloqueados y, al editar una respuesta, conserva los votos que el alumno tenía en bloques que después se bloquearon.
 
@@ -135,6 +139,16 @@ Componente reutilizable con CSS Grid ([src/components/grilla-horaria.tsx](src/co
 - En pares empatados se prefiere el que reparte mejor a los alumnos (menor diferencia entre quienes solo pueden en uno y quienes solo pueden en el otro); si sigue el empate, se ordena por día y hora.
 - Cada sugerencia muestra los alumnos cubiertos ("11 de 12, 92 %") y quiénes no pueden ir. Al elegirla, sus bloques se destacan en el mapa.
 - Se calculan en el navegador con los datos del mapa ([src/lib/encuestas/sugerencias.ts](src/lib/encuestas/sugerencias.ts)), así que se actualizan solas cuando llegan respuestas o cambian los bloqueos.
+
+## Versiones
+
+| Versión                                                                       | Fecha       | Contenido                                                                                                                                |
+| ----------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [V1.0](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.0) | 8 dic 2026  | Asignaciones, disponibilidad, generación, resultados y ajustes manuales (T01–T15)                                                        |
+| [V1.1](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.1) | 16 dic 2026 | Cambios según los profesores entrevistados: asignación en línea, vista del postulante, avisos automáticos y reporte con planes (T20–T26) |
+| [V1.2](https://github.com/Aepuyao/Asignacion_de_Ayudantias/releases/tag/V1.2) | 27 dic 2026 | Encuestas para alumnos sin cuenta, bloqueo de bloques, mapa de calor en tiempo real y sugerencias de horario (B01–B04)                   |
+
+Pendiente: copiar y editar planillas propias (B05) y ver el detalle de los bloques de cada postulante (B07). El perfil de usuario (B06) queda para la versión 3.
 
 ## Herramientas
 
