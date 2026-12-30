@@ -1,14 +1,19 @@
 "use server";
 
+import { createClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
+import { configSupabase } from "@/lib/supabase/config";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { origen } from "@/lib/origen";
-import { rutaSiguiente } from "@/lib/rutas";
+import { INICIO, rutaSiguiente } from "@/lib/rutas";
 import {
   leerIngreso,
+  leerNuevaContrasena,
+  leerRecuperacion,
   leerRegistro,
   mensajeErrorAuth,
   type DatosIngreso,
+  type DatosNuevaContrasena,
   type DatosRegistro,
   type Errores,
 } from "./validacion";
@@ -21,6 +26,8 @@ export interface EstadoFormulario<T> {
   mensaje?: string;
   /** Registro hecho; falta confirmar el correo. */
   confirmarEmail?: string;
+  /** Correo al que se envió el enlace para recuperar la contraseña. */
+  recuperacionEnviada?: string;
 }
 
 export async function iniciarSesion(
@@ -69,6 +76,58 @@ export async function registrarse(
   if (!data.session) return { confirmarEmail: datos.email };
 
   redirect(rutaSiguiente(formulario.get("siguiente")));
+}
+
+/**
+ * Envía el enlace para definir una contraseña nueva. La respuesta es la misma
+ * exista o no la cuenta, para no revelar qué correos están registrados.
+ */
+export async function pedirRecuperacion(
+  _anterior: EstadoFormulario<{ email: string }>,
+  formulario: FormData,
+): Promise<EstadoFormulario<{ email: string }>> {
+  const { email, error: errorEmail } = leerRecuperacion(formulario);
+  const valores = { email };
+  if (errorEmail) return { valores, errores: { email: errorEmail } };
+
+  // Flujo implícito: el enlace trae la sesión en el fragmento de la URL y sirve
+  // en cualquier dispositivo. Con PKCE solo serviría en este navegador, y en el
+  // plan gratuito no se puede cambiar la plantilla del correo para evitarlo.
+  const { url, clave } = configSupabase();
+  const supabase = createClient(url, clave, {
+    auth: { flowType: "implicit", persistSession: false },
+  });
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${await origen()}/auth/recuperar`,
+  });
+  if (error) return { valores, mensaje: mensajeErrorAuth(error.code) };
+
+  return { recuperacionEnviada: email };
+}
+
+/** Guarda la contraseña nueva del usuario que abrió el enlace de recuperación. */
+export async function cambiarContrasena(
+  _anterior: EstadoFormulario<DatosNuevaContrasena>,
+  formulario: FormData,
+): Promise<EstadoFormulario<DatosNuevaContrasena>> {
+  const { datos, errores } = leerNuevaContrasena(formulario);
+  if (Object.keys(errores).length > 0) return { errores };
+
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.auth.updateUser({
+    password: datos.contrasena,
+  });
+  if (error) {
+    // Sin sesión (el enlace venció) Supabase no entrega código.
+    const codigo =
+      error.code ??
+      (error.name === "AuthSessionMissingError"
+        ? "session_not_found"
+        : undefined);
+    return { mensaje: mensajeErrorAuth(codigo) };
+  }
+
+  redirect(INICIO);
 }
 
 export async function cerrarSesion(): Promise<void> {

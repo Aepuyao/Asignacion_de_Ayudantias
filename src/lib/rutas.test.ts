@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { esRutaPublica, INICIO, rutaSiguiente } from "./rutas";
 
 describe("esRutaPublica", () => {
-  it("acepta inicio, ingreso, registro, confirmación y encuestas", () => {
+  it("acepta inicio, ingreso, registro, recuperación, confirmación y encuestas", () => {
     for (const ruta of [
       "/",
       "/ingreso",
       "/registro",
+      "/recuperar",
       "/auth/confirmar",
+      "/auth/recuperar",
       "/encuesta/7F3A9C21",
     ])
       expect(esRutaPublica(ruta)).toBe(true);
@@ -17,6 +19,7 @@ describe("esRutaPublica", () => {
     for (const ruta of [
       "/asignaciones",
       "/asignaciones/1",
+      "/nueva-contrasena",
       "/ingresos",
       "/encuestas",
       "/encuestas/1",

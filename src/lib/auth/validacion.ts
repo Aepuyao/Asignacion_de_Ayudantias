@@ -9,6 +9,11 @@ export interface DatosRegistro extends DatosIngreso {
   nombre: string;
 }
 
+export interface DatosNuevaContrasena {
+  contrasena: string;
+  confirmacion: string;
+}
+
 export type Errores<T> = Partial<Record<keyof T, string>>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,6 +56,33 @@ export function leerRegistro(formulario: FormData): {
   return { datos, errores };
 }
 
+/** Correo al que enviar el enlace para recuperar la contraseña. */
+export function leerRecuperacion(formulario: FormData): {
+  email: string;
+  error?: string;
+} {
+  const email = texto(formulario, "email").trim().toLowerCase();
+  return EMAIL.test(email)
+    ? { email }
+    : { email, error: "Escribe un correo válido." };
+}
+
+export function leerNuevaContrasena(formulario: FormData): {
+  datos: DatosNuevaContrasena;
+  errores: Errores<DatosNuevaContrasena>;
+} {
+  const datos = {
+    contrasena: texto(formulario, "contrasena"),
+    confirmacion: texto(formulario, "confirmacion"),
+  };
+  const errores: Errores<DatosNuevaContrasena> = {};
+  if (datos.contrasena.length < LARGO_MINIMO_CONTRASENA)
+    errores.contrasena = `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENA} caracteres.`;
+  else if (datos.confirmacion !== datos.contrasena)
+    errores.confirmacion = "Las contraseñas no coinciden.";
+  return { datos, errores };
+}
+
 /** Traduce los códigos de error de Supabase Auth a mensajes para el usuario. */
 export function mensajeErrorAuth(codigo: string | undefined): string {
   switch (codigo) {
@@ -63,6 +95,11 @@ export function mensajeErrorAuth(codigo: string | undefined): string {
       return "Ya existe una cuenta con ese correo.";
     case "weak_password":
       return "La contraseña es muy débil. Usa una más larga o con más variedad.";
+    case "session_not_found":
+    case "session_expired":
+      return "Tu sesión venció. Pide un enlace nuevo en «¿Olvidaste tu contraseña?».";
+    case "same_password":
+      return "La nueva contraseña debe ser distinta de la anterior.";
     case "over_request_rate_limit":
     case "over_email_send_rate_limit":
       return "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.";

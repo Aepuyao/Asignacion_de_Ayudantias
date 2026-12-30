@@ -28,6 +28,7 @@ Los roles dependen de cada asignación: quien la crea es su **encargado** y quie
 ### Inicio de sesión y roles (T06)
 
 - Registro con nombre, correo y contraseña (mínimo 8 caracteres), ingreso y cierre de sesión con Supabase Auth. Si el proyecto de Supabase exige confirmar el correo, el enlace del correo vuelve a `/auth/confirmar`.
+- Recuperación de contraseña (B08): en ingreso, **¿Olvidaste tu contraseña?** lleva a `/recuperar`, que envía un enlace con Supabase Auth. El enlace se pide en flujo implícito para que sirva en cualquier dispositivo con la plantilla de correo por defecto: vuelve a `/auth/recuperar`, que lee la sesión del fragmento de la URL, la guarda y lleva a `/nueva-contrasena`. La respuesta es la misma exista o no la cuenta.
 - Sin sesión, las páginas privadas redirigen a `/ingreso` y, después de ingresar, se vuelve a la página pedida. Con sesión, inicio, ingreso y registro llevan a _Mis asignaciones_ ([src/proxy.ts](src/proxy.ts)).
 - Cada usuario ve solo lo que le corresponde: las consultas usan su sesión y las políticas RLS de la base de datos filtran por rol.
 - Si la cuenta se borra mientras la sesión sigue abierta, la sesión se cierra (`/auth/salir`) y se vuelve a ingreso con un aviso, en vez de mostrar un error 404.
