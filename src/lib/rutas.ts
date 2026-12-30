@@ -1,8 +1,8 @@
 /** Páginas que se ven sin iniciar sesión. */
-export const RUTAS_PUBLICAS = ["/", "/ingreso", "/registro"];
+export const RUTAS_PUBLICAS = ["/", "/ingreso", "/registro", "/recuperar"];
 
 /**
- * Prefijos públicos: confirmación de correo y encuestas para alumnos, que
+ * Prefijos públicos: enlaces de los correos (confirmación y recuperación) y encuestas para alumnos, que
  * responden sin cuenta (B01).
  */
 export const PREFIJOS_PUBLICOS = ["/auth/", "/encuesta/"];

@@ -1,7 +1,7 @@
 import { Marca } from "@/components/marca";
 import { SelectorTema } from "@/components/tema";
 
-/** Páginas sin sesión: ingreso y registro. */
+/** Páginas de cuenta: ingreso, registro y recuperación de contraseña. */
 export default function LayoutPublico({
   children,
 }: {

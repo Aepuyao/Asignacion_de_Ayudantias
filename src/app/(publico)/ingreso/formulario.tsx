@@ -49,6 +49,12 @@ export function FormularioIngreso() {
         required
         error={estado.errores?.contrasena}
       />
+      <Link
+        href="/recuperar"
+        className="text-primary -mt-2 self-end text-sm font-medium underline-offset-4 hover:underline"
+      >
+        ¿Olvidaste tu contraseña?
+      </Link>
       <Button
         type="submit"
         disabled={enviando}
